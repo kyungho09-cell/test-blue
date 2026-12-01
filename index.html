@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기관 이용현황 분석 대시보드</title>
+<style>
+.viz-root{
+  color-scheme:light;
+  --bg:#f7f7f5; --surface-1:#ffffff; --border:#e3e3e0;
+  --text-primary:#191919; --text-secondary:#666666;
+  --grid:#ececec; --axis:#c9c9c9;
+  --series-1:#257de0; --series-2:#f47230; --series-1-soft:#9dc8f7;
+  --div-neg:#ec4647; --div-pos:#257de0;
+  --good:#0a7d2c; --bad:#c62828; --warn:#a15c00;
+  --chip-bg:#eef4fc;
+}
+@media (prefers-color-scheme: dark){
+  .viz-root{
+    color-scheme:dark;
+    --bg:#121212; --surface-1:#191919; --border:#2e2e2e;
+    --text-primary:#efefef; --text-secondary:#9c9c9c;
+    --grid:#2a2a2a; --axis:#444;
+    --series-1:#338ced; --series-2:#e76624; --series-1-soft:#1757ac;
+    --div-neg:#eb6263; --div-pos:#338ced;
+    --good:#4cc36a; --bad:#ff6b6b; --warn:#e0a03a;
+    --chip-bg:#1d2a3a;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+.viz-root{background:var(--bg);color:var(--text-primary);font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;line-height:1.6;min-height:100vh}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+header h1{font-size:26px;margin:0 0 4px;letter-spacing:-.02em}
+header .sub{color:var(--text-secondary);font-size:14px;margin:0}
+.notice{margin:14px 0 0;padding:10px 14px;border-radius:8px;background:var(--chip-bg);font-size:13px;color:var(--text-secondary)}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 6px}
+nav.toc a{font-size:13px;padding:5px 11px;border:1px solid var(--border);border-radius:999px;color:var(--text-primary);text-decoration:none;background:var(--surface-1)}
+nav.toc a:hover{border-color:var(--series-1)}
+section{margin-top:34px}
+h2{font-size:19px;margin:0 0 4px;letter-spacing:-.01em}
+h2 .num{color:var(--series-1);margin-right:6px}
+.lead{color:var(--text-secondary);font-size:14px;margin:0 0 14px}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:18px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.kpi .label{font-size:13px;color:var(--text-secondary)}
+.kpi .val{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin:2px 0}
+.kpi .delta{font-size:13px;font-variant-numeric:tabular-nums}
+.up{color:var(--good)} .down{color:var(--bad)} .muted{color:var(--text-secondary)}
+.chart-title{font-size:15px;font-weight:600;margin:0 0 2px}
+.chart-sub{font-size:12.5px;color:var(--text-secondary);margin:0 0 8px}
+.chart{position:relative;width:100%;min-height:260px}
+.chart svg{display:block;width:100%;overflow:visible}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--text-secondary);margin:4px 0 6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.legend i.dot{width:9px;height:9px;border-radius:50%}
+.tip{position:absolute;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);box-shadow:0 4px 14px rgba(0,0,0,.14);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.45;white-space:nowrap;opacity:0;transition:opacity .08s;z-index:5}
+.tip b{font-weight:600}
+.tip .k{color:var(--text-secondary)}
+.insight{margin-top:12px;padding:12px 14px;border-left:3px solid var(--series-1);background:var(--chip-bg);border-radius:0 8px 8px 0;font-size:14px}
+.insight b{font-weight:600}
+.insight.warn{border-left-color:var(--series-2)}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 9px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--text-secondary);font-size:12.5px;background:var(--surface-1);position:sticky;top:0}
+th:first-child,td:first-child{text-align:left}
+td.l,th.l{text-align:left}
+.tbl-wrap{overflow:auto;max-height:520px;border:1px solid var(--border);border-radius:10px;background:var(--surface-1)}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{color:var(--text-primary)}
+th.sorted::after{content:" ▾"} th.sorted.asc::after{content:" ▴"}
+tr.clickable{cursor:pointer}
+tr.clickable:hover td{background:var(--chip-bg)}
+tr.sel td{background:var(--chip-bg);font-weight:600}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;border:1px solid var(--border)}
+.badge.q1{border-color:var(--good);color:var(--good)}
+.badge.q2{border-color:var(--bad);color:var(--bad)}
+.badge.q3{border-color:var(--series-1);color:var(--series-1)}
+.badge.q4{border-color:var(--warn);color:var(--warn)}
+.filterbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.filterbar label{font-size:13px;color:var(--text-secondary)}
+select{font:inherit;font-size:13.5px;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary)}
+button.clear{font:inherit;font-size:12.5px;padding:5px 10px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text-secondary);cursor:pointer}
+.stat3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.stat3 .s{border:1px solid var(--border);border-radius:10px;padding:12px}
+.stat3 .s .v{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.stat3 .s .t{font-size:12.5px;color:var(--text-secondary)}
+ul.findings{margin:0;padding-left:18px}
+ul.findings li{margin:6px 0}
+details{margin-top:12px;font-size:13.5px}
+summary{cursor:pointer;color:var(--text-secondary)}
+.axis text{fill:var(--text-secondary);font-size:11px}
+footer{margin-top:40px;font-size:12px;color:var(--text-secondary)}
+@media print{.tbl-wrap{max-height:none;overflow:visible} nav.toc,.filterbar{display:none}}
+.drop{border:2px dashed var(--border);border-radius:12px;padding:26px 16px;text-align:center;transition:border-color .1s,background .1s}
+.drop.over{border-color:var(--series-1);background:var(--chip-bg)}
+.drop-main{font-size:16px;font-weight:600;margin-bottom:4px}
+.linkbtn{color:var(--series-1);text-decoration:underline;cursor:pointer}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.btn{font:inherit;font-size:13px;padding:7px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);cursor:pointer}
+.btn:hover{border-color:var(--series-1)}
+.btn.primary{background:var(--series-1);border-color:var(--series-1);color:#fff;margin-top:10px}
+.filelog{margin-top:10px;font-size:13px}
+.logrow{padding:4px 0;color:var(--text-secondary)} .logrow b{color:var(--text-primary);font-weight:600}
+.logrow.bad{color:var(--bad)}
+.mapgrid{display:grid;gap:12px;margin-top:10px}
+.mapfile{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:10px}
+.mapname{width:100%;font-weight:600;font-size:13px}
+.mapfile label{font-size:12.5px;color:var(--text-secondary);display:flex;flex-direction:column;gap:3px}
+.emptystate{margin-top:30px;text-align:center;padding:40px 16px;border:1px dashed var(--border);border-radius:12px}
+.chart-empty{display:flex;align-items:center;justify-content:center;min-height:200px;color:var(--text-secondary);font-size:13.5px;text-align:center;padding:0 12px}
+h2 .auto{font-size:11.5px;font-weight:500;color:var(--text-secondary);border:1px solid var(--border);border-radius:999px;padding:1px 8px;vertical-align:middle;margin-left:6px}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+
+<header>
+  <h1>기관 이용현황 분석 대시보드</h1>
+  <p class="sub" id="hdrSub">월별 CSV를 올리면 품질 점검, 파생변수 계산, 해석까지 자동으로 만들어 줍니다.</p>
+</header>
+
+<!-- 업로드 -->
+<section id="s-upload" style="margin-top:18px">
+  <div class="card">
+    <div class="drop" id="drop">
+      <div class="drop-main">CSV 파일을 여기에 끌어다 놓거나 <label class="linkbtn" for="fileIn">파일 선택</label></div>
+      <div class="muted" style="font-size:13px">여러 파일(월별 파일)을 한꺼번에 올려도 됩니다. 같은 기관·같은 달이 다시 들어오면 나중 파일 값으로 바꿉니다.</div>
+      <input type="file" id="fileIn" accept=".csv,.tsv,.txt" multiple hidden>
+    </div>
+    <div class="toolbar">
+      <button class="btn" id="btnSample">샘플 데이터로 보기</button>
+      <button class="btn" id="btnTemplate">입력 양식(CSV) 받기</button>
+      <button class="btn" id="btnReset" hidden>데이터 모두 지우기</button>
+      <span class="muted" id="loadStatus" style="font-size:13px"></span>
+    </div>
+    <div id="fileLog" class="filelog"></div>
+
+    <details id="mapBox" hidden>
+      <summary>열 매핑 확인 (자동으로 찾은 열이 틀렸다면 여기서 고치세요)</summary>
+      <div class="mapgrid" id="mapGrid"></div>
+      <button class="btn primary" id="btnApplyMap">이 매핑으로 다시 분석</button>
+    </details>
+
+    <details style="margin-top:10px">
+      <summary>입력 데이터 형식 안내</summary>
+      <div style="font-size:13.5px">
+        <p style="margin:8px 0">한 행이 <b>기관 하나의 한 달</b>입니다. 열 이름은 아래와 비슷하면 자동으로 찾습니다.</p>
+        <table style="width:auto"><tr><th class="l">항목</th><th class="l">필수</th><th class="l">예시</th></tr>
+          <tr><td class="l">기관코드</td><td class="l">필수</td><td class="l">A0054</td></tr>
+          <tr><td class="l">기준월</td><td class="l">필수</td><td class="l">Jan-25, 2025-01, 2025.1, 202501, 2025년 1월, 엑셀 날짜</td></tr>
+          <tr><td class="l">이용자수</td><td class="l">필수</td><td class="l">42 (천 단위 쉼표 허용)</td></tr>
+          <tr><td class="l">일평균이용</td><td class="l">선택</td><td class="l">29.8</td></tr>
+          <tr><td class="l">만족도</td><td class="l">선택</td><td class="l">3.6 (1~5, 1~7, 0~10, 0~100 척도 자동 인식)</td></tr>
+        </table>
+        <p class="muted" style="margin:8px 0">엑셀에서 저장한 CSV(UTF-8, 또는 한글 ANSI/EUC-KR)를 모두 읽습니다. 파일은 이 컴퓨터의 브라우저 안에서만 처리되고 어디에도 전송되지 않습니다.</p>
+      </div>
+    </details>
+  </div>
+</section>
+
+<div id="empty" class="emptystate">
+  <p><b>아직 데이터가 없습니다.</b></p>
+  <p class="muted">위에서 CSV를 올리거나 '샘플 데이터로 보기'를 눌러 화면 구성을 먼저 확인해 보세요.</p>
+</div>
+
+<div id="results" hidden>
+
+<nav class="toc">
+  <a href="#s-summary">핵심 요약</a><a href="#s-quality">1. 데이터 점검</a><a href="#s-kpi">2. 현황</a><a href="#s-trend">3. 추이·계절성</a><a href="#s-rank">4. 기관 비교</a><a href="#s-corr" data-need="s">5. 변수 관계</a><a href="#s-quad" data-need="s">6. 4분면</a><a href="#s-growth">7. 성장률</a><a href="#s-flags">8. 급변 탐지</a><a href="#s-table">9. 기관별 상세</a>
+</nav>
+
+<section id="s-summary">
+  <h2>핵심 요약 <span class="auto">자동 해석</span></h2>
+  <div class="card"><ul class="findings" id="findings"></ul></div>
+</section>
+
+<section id="s-quality">
+  <h2><span class="num">1</span>데이터 품질 점검</h2>
+  <p class="lead">분석 전에 빠진 값, 중복, 범위를 벗어난 값을 확인합니다.</p>
+  <div class="grid g4" id="qualityTiles"></div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <p class="chart-title" id="descTitle">기초 통계량</p>
+      <div class="tbl-wrap" style="max-height:none"><table id="descTable"></table></div>
+      <div id="qualityNotes"></div>
+    </div>
+    <div class="card">
+      <p class="chart-title">누락된 기관-월</p>
+      <p class="chart-sub" id="missSub"></p>
+      <div class="tbl-wrap" style="max-height:260px"><table id="missTable"></table></div>
+      <div class="insight warn">누락된 달은 그 달 합계를 실제보다 작게 만들고, 다음 달의 전월 대비 증감률을 계산할 수 없게 합니다. 증감률은 바로 이전 달 데이터가 있을 때만 계산했습니다.</div>
+    </div>
+  </div>
+</section>
+
+<section id="s-kpi">
+  <h2><span class="num">2</span>최근 현황 (<span id="kpiMonth"></span>)</h2>
+  <p class="lead">전체 기관 합계 기준입니다. 한 기관만 보려면 아래에서 고르세요.</p>
+  <div class="filterbar">
+    <label for="orgSel">기관 선택</label>
+    <select id="orgSel"></select>
+    <button class="clear" id="clearOrg" hidden>선택 해제</button>
+    <span class="muted" style="font-size:12.5px">순위 막대, 4분면의 점, 상세표의 행을 눌러도 선택됩니다.</span>
+  </div>
+  <div class="grid g4" id="kpiTiles"></div>
+</section>
+
+<section id="s-trend">
+  <h2><span class="num">3</span>월별 추이와 계절성</h2>
+  <p class="lead">파생변수: 3개월 이동평균, 전월 대비, 전년 동월 대비, 이용자 가중 평균 만족도, 월별 계절지수</p>
+  <div class="grid g2">
+    <div class="card">
+      <p class="chart-title" id="trendTitle">월별 총 이용자수</p>
+      <div class="legend"><span><i style="background:var(--series-1)"></i>이용자수</span><span><i style="background:var(--series-2)"></i>3개월 이동평균</span></div>
+      <div class="chart" id="chTrend"></div>
+    </div>
+    <div class="card" data-need="s">
+      <p class="chart-title" id="satTitle">월별 만족도: 가중 평균 vs 단순 평균</p>
+      <div class="legend" id="satLegend"><span><i style="background:var(--series-1)"></i>이용자 가중 평균</span><span><i style="background:var(--series-2)"></i>기관 단순 평균</span></div>
+      <div class="chart" id="chSat"></div>
+    </div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <p class="chart-title">월별 계절지수</p>
+      <p class="chart-sub">각 기관의 평소 수준(기간 평균) 대비 해당 월의 평균 편차</p>
+      <div class="chart" id="chSeason" style="min-height:220px"></div>
+    </div>
+    <div class="card">
+      <p class="chart-title">해석</p>
+      <div id="trendNotes"></div>
+    </div>
+  </div>
+</section>
+
+<section id="s-rank">
+  <h2><span class="num">4</span>기관 비교와 집중도</h2>
+  <p class="lead" id="rankLead"></p>
+  <div class="grid g2">
+    <div class="card">
+      <p class="chart-title" id="rankTitle">기관별 최근 평균 이용자수</p>
+      <div class="chart" id="chRank"></div>
+    </div>
+    <div class="card">
+      <p class="chart-title">집중도 (파레토)</p>
+      <div class="stat3" id="paretoStats"></div>
+      <div id="rankNotes"></div>
+    </div>
+  </div>
+</section>
+
+<section id="s-corr" data-need="s">
+  <h2><span class="num">5</span>이용자수와 만족도의 관계</h2>
+  <p class="lead">같은 두 변수라도 어떤 단위로 비교하느냐에 따라 결론이 달라집니다.</p>
+  <div class="card">
+    <div class="stat3" id="corrStats"></div>
+    <div id="corrNotes"></div>
+  </div>
+</section>
+
+<section id="s-quad" data-need="s">
+  <h2><span class="num">6</span>기관 4분면 분류</h2>
+  <p class="lead" id="quadLead"></p>
+  <div class="grid g2">
+    <div class="card">
+      <div class="legend"><span><i class="dot" style="background:var(--series-2)"></i>개선 시급 (이용 많음·만족 낮음)</span><span><i class="dot" style="background:var(--series-1)"></i>그 외</span></div>
+      <div class="chart" id="chQuad" style="min-height:380px"></div>
+    </div>
+    <div class="card">
+      <p class="chart-title">분면별 기관</p>
+      <div id="quadList"></div>
+      <div id="quadNotes"></div>
+    </div>
+  </div>
+</section>
+
+<section id="s-growth">
+  <h2><span class="num">7</span>기관별 성장률</h2>
+  <p class="lead" id="growthLead"></p>
+  <div class="card">
+    <div class="chart" id="chGrowth"></div>
+    <div id="growthNotes"></div>
+  </div>
+</section>
+
+<section id="s-flags">
+  <h2><span class="num">8</span>급변 탐지: 전월 대비 기준 vs 계절 보정 기준</h2>
+  <p class="lead">'급변 플래그'를 두 방식으로 만들어 비교합니다. 기준값은 바꿀 수 있습니다.</p>
+  <div class="filterbar">
+    <label for="thrSel">급변 기준</label>
+    <select id="thrSel"><option value="0.2">±20%</option><option value="0.3" selected>±30%</option><option value="0.5">±50%</option></select>
+  </div>
+  <div class="grid g2">
+    <div class="card">
+      <div class="stat3" id="flagStats"></div>
+      <div id="flagNotes"></div>
+    </div>
+    <div class="card">
+      <p class="chart-title">계절 보정 후 이상치</p>
+      <div class="tbl-wrap" style="max-height:320px"><table id="adjTable"></table></div>
+      <details><summary>계절 보정 방법</summary>
+        <p>① 기관별로 이용자수(로그)에 직선 추세를 맞춥니다. ② 실제값 ÷ 추세값을 달(1~12월)별로 모아 중앙값을 계절계수로 씁니다. ③ 기대값 = 추세값 × 계절계수, 편차 = 실제 ÷ 기대 − 1. 12개월 이상 데이터가 있어야 계산합니다.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section id="s-table">
+  <h2><span class="num">9</span>기관별 파생변수 상세</h2>
+  <p class="lead">열 제목을 누르면 정렬되고, 행을 누르면 위 그래프가 그 기관으로 바뀝니다.</p>
+  <div class="toolbar" style="margin:0 0 10px">
+    <button class="btn" id="btnExpOrg">기관별 요약 CSV 내려받기</button>
+    <button class="btn" id="btnExpMonth">월별 집계 CSV 내려받기</button>
+    <button class="btn" id="btnExpLong">파생변수 포함 원자료 CSV 내려받기</button>
+  </div>
+  <div class="tbl-wrap"><table id="orgTable"></table></div>
+  <details><summary>변수 정의</summary>
+    <p id="defs"></p>
+  </details>
+</section>
+
+<footer id="footer"></footer>
+</div>
+</div>
+</div>
+
+<script>
+const SAMPLE_CSV = "기관코드,기준월,이용자수,일평균이용,만족도\nA0003,Jan-25,129,79.9,3.5\nA0004,Jan-25,53,45.6,3.5\nA0005,Jan-25,37,23.1,4.1\nA0006,Jan-25,23,18.0,4.3\nA0007,Jan-25,34,29.5,4.3\nA0008,Jan-25,102,63.6,3.7\nA0010,Jan-25,68,58.6,3.4\nA0014,Jan-25,32,23.3,3.8\nA0015,Jan-25,17,13.3,3.2\nA0016,Jan-25,69,43.2,3.2\nA0021,Jan-25,41,32.8,4.4\nA0024,Jan-25,44,36.4,3.9\nA0026,Jan-25,52,43.5,3.8\nA0027,Jan-25,12,8.0,4.2\nA0028,Jan-25,45,39.2,3.6\nA0033,Jan-25,25,20.9,3.4\nA0034,Jan-25,52,39.1,4.3\nA0035,Jan-25,19,12.5,3.3\nA0036,Jan-25,105,72.7,4.1\nA0037,Jan-25,28,21.5,3.3\nA0038,Jan-25,196,147.8,4.2\nA0039,Jan-25,42,23.8,3.9\nA0042,Jan-25,30,25.0,3.9\nA0044,Jan-25,10,7.8,4.2\nA0045,Jan-25,30,23.9,3.5\nA0049,Jan-25,41,34.1,4.3\nA0053,Jan-25,62,39.7,3.9\nA0055,Jan-25,68,37.9,4.0\nA0056,Jan-25,77,61.1,4.4\nA0058,Jan-25,47,35.8,3.5\nA0003,Feb-25,108,62.9,3.3\nA0004,Feb-25,45,34.8,3.8\nA0005,Feb-25,31,19.9,4.3\nA0006,Feb-25,21,16.5,4.4\nA0007,Feb-25,30,25.6,4.1\nA0008,Feb-25,97,56.0,3.7\nA0010,Feb-25,53,45.6,3.6\nA0014,Feb-25,28,18.0,4.1\nA0015,Feb-25,14,10.0,3.4\nA0016,Feb-25,67,42.7,3.6\nA0021,Feb-25,35,24.6,4.5\nA0024,Feb-25,41,35.7,3.8\nA0026,Feb-25,40,35.0,4.2\nA0027,Feb-25,9,6.3,4.6\nA0028,Feb-25,35,31.2,3.5\nA0033,Feb-25,21,16.2,3.6\nA0034,Feb-25,46,35.0,4.5\nA0035,Feb-25,17,10.1,3.4\nA0036,Feb-25,82,61.0,4.1\nA0037,Feb-25,25,18.3,3.4\nA0038,Feb-25,181,141.1,4.4\nA0039,Feb-25,38,20.1,3.6\nA0042,Feb-25,26,20.5,3.9\nA0044,Feb-25,10,8.2,4.2\nA0045,Feb-25,25,21.5,3.5\nA0049,Feb-25,34,27.3,4.5\nA0053,Feb-25,51,32.3,3.9\nA0055,Feb-25,58,32.9,3.6\nA0056,Feb-25,70,58.8,4.4\nA0058,Feb-25,40,28.2,3.2\nA0003,Mar-25,151,84.1,3.3\nA0004,Mar-25,62,50.8,3.6\nA0005,Mar-25,44,27.5,4.4\nA0006,Mar-25,27,21.5,4.4\nA0007,Mar-25,37,29.9,4.5\nA0008,Mar-25,127,80.0,3.7\nA0010,Mar-25,77,67.9,3.2\nA0014,Mar-25,39,28.1,3.8\nA0015,Mar-25,20,15.0,3.4\nA0016,Mar-25,92,57.1,3.3\nA0021,Mar-25,46,36.3,4.2\nA0024,Mar-25,57,49.8,3.7\nA0026,Mar-25,58,49.6,4.0\nA0027,Mar-25,11,8.1,4.2\nA0028,Mar-25,48,38.2,3.7\nA0033,Mar-25,30,23.6,3.4\nA0034,Mar-25,57,41.5,4.1\nA0035,Mar-25,23,14.2,3.5\nA0036,Mar-25,118,83.0,4.1\nA0037,Mar-25,32,24.0,3.3\nA0038,Mar-25,242,185.9,4.2\nA0039,Mar-25,53,29.9,3.7\nA0042,Mar-25,35,27.2,3.8\nA0044,Mar-25,13,10.4,4.0\nA0045,Mar-25,37,32.0,3.5\nA0049,Mar-25,45,36.4,4.0\nA0053,Mar-25,74,43.1,3.9\nA0055,Mar-25,78,48.8,3.7\nA0056,Mar-25,85,66.0,4.2\nA0058,Mar-25,59,41.6,3.2\nA0003,Apr-25,136,79.9,3.5\nA0004,Apr-25,62,46.7,3.8\nA0005,Apr-25,43,25.9,4.1\nA0006,Apr-25,26,21.3,4.5\nA0007,Apr-25,38,30.2,4.4\nA0008,Apr-25,124,74.8,3.7\nA0010,Apr-25,68,60.2,3.3\nA0014,Apr-25,42,27.8,3.7\nA0015,Apr-25,18,14.2,3.4\nA0016,Apr-25,90,54.1,3.6\nA0021,Apr-25,50,40.1,4.5\nA0024,Apr-25,58,47.3,3.6\nA0026,Apr-25,50,41.3,4.1\nA0027,Apr-25,12,8.7,4.4\nA0028,Apr-25,49,43.4,3.3\nA0033,Apr-25,31,25.8,3.3\nA0034,Apr-25,63,44.5,4.0\nA0035,Apr-25,24,16.3,3.3\nA0036,Apr-25,118,84.6,4.1\nA0037,Apr-25,31,21.9,3.3\nA0038,Apr-25,225,171.1,4.4\nA0039,Apr-25,50,27.9,3.7\nA0042,Apr-25,32,24.6,4.1\nA0044,Apr-25,13,10.7,4.0\nA0045,Apr-25,37,29.5,3.5\nA0049,Apr-25,47,41.2,4.3\nA0053,Apr-25,67,38.5,4.0\nA0055,Apr-25,78,45.9,3.6\nA0056,Apr-25,90,66.9,4.4\nA0058,Apr-25,56,42.8,3.3\nA0003,May-25,136,81.7,3.6\nA0004,May-25,62,53.4,3.5\nA0005,May-25,38,21.3,4.1\nA0006,May-25,27,21.9,4.0\nA0007,May-25,37,28.1,4.5\nA0008,May-25,128,79.3,3.6\nA0010,May-25,73,64.5,3.4\nA0014,May-25,40,26.5,3.8\nA0015,May-25,19,14.1,3.3\nA0016,May-25,94,59.9,3.4\nA0021,May-25,50,39.8,4.3\nA0024,May-25,54,46.9,3.7\nA0026,May-25,47,40.1,4.0\nA0027,May-25,11,8.0,4.2\nA0028,May-25,42,33.4,3.3\nA0033,May-25,29,22.5,3.4\nA0034,May-25,56,45.1,4.3\nA0035,May-25,23,15.4,3.5\nA0036,May-25,103,70.4,4.0\nA0037,May-25,30,23.0,3.2\nA0038,May-25,204,156.5,4.3\nA0039,May-25,48,29.0,3.7\nA0042,May-25,35,28.3,4.1\nA0044,May-25,12,10.0,4.1\nA0045,May-25,35,29.1,3.8\nA0049,May-25,43,37.4,4.0\nA0053,May-25,66,42.0,4.3\nA0055,May-25,74,41.6,3.9\nA0056,May-25,87,65.4,4.4\nA0058,May-25,51,34.7,3.4\nA0003,Jun-25,133,81.1,3.4\nA0004,Jun-25,64,51.9,3.7\nA0005,Jun-25,35,21.6,4.2\nA0006,Jun-25,25,20.4,4.4\nA0007,Jun-25,35,27.8,4.4\nA0008,Jun-25,126,74.4,3.8\nA0014,Jun-25,37,27.1,4.0\nA0015,Jun-25,17,12.8,3.5\nA0016,Jun-25,84,53.5,3.5\nA0021,Jun-25,47,32.9,4.5\nA0024,Jun-25,51,41.1,3.8\nA0026,Jun-25,49,39.5,4.1\nA0027,Jun-25,10,7.3,4.1\nA0028,Jun-25,46,37.2,3.6\nA0033,Jun-25,30,23.2,3.4\nA0034,Jun-25,59,43.7,4.5\nA0035,Jun-25,23,14.5,3.5\nA0036,Jun-25,100,69.0,4.3\nA0037,Jun-25,28,19.3,3.1\nA0038,Jun-25,209,165.8,4.2\nA0039,Jun-25,43,22.8,3.7\nA0042,Jun-25,35,30.0,3.9\nA0044,Jun-25,11,9.1,4.3\nA0045,Jun-25,34,28.6,3.4\nA0049,Jun-25,47,36.9,3.9\nA0053,Jun-25,60,35.0,3.9\nA0055,Jun-25,72,43.2,3.9\nA0056,Jun-25,94,77.3,4.4\nA0058,Jun-25,49,33.6,3.1\nA0003,Jul-25,121,72.5,3.6\nA0004,Jul-25,61,52.1,3.6\nA0005,Jul-25,38,22.6,4.3\nA0006,Jul-25,22,16.6,4.2\nA0007,Jul-25,33,26.9,4.5\nA0008,Jul-25,118,70.2,3.7\nA0010,Jul-25,64,55.6,3.6\nA0014,Jul-25,33,23.8,4.0\nA0015,Jul-25,16,13.0,3.4\nA0016,Jul-25,88,52.0,3.5\nA0021,Jul-25,44,32.2,4.4\nA0024,Jul-25,49,38.3,4.0\nA0026,Jul-25,41,33.0,3.9\nA0027,Jul-25,9,6.0,4.4\nA0028,Jul-25,43,38.0,3.6\nA0033,Jul-25,27,23.3,3.5\nA0034,Jul-25,58,46.5,4.3\nA0035,Jul-25,22,13.7,3.4\nA0036,Jul-25,104,70.2,4.2\nA0037,Jul-25,27,19.0,3.4\nA0038,Jul-25,205,160.0,4.2\nA0039,Jul-25,45,26.2,3.7\nA0042,Jul-25,32,26.0,4.0\nA0044,Jul-25,11,9.4,4.3\nA0045,Jul-25,31,26.4,3.6\nA0049,Jul-25,41,35.5,3.8\nA0053,Jul-25,65,37.9,4.1\nA0055,Jul-25,65,39.1,3.7\nA0056,Jul-25,91,75.9,4.2\nA0058,Jul-25,45,34.8,3.4\nA0003,Aug-25,114,65.6,3.6\nA0004,Aug-25,58,49.4,3.6\nA0005,Aug-25,34,20.0,4.5\nA0006,Aug-25,22,17.0,4.3\nA0007,Aug-25,27,23.5,4.7\nA0008,Aug-25,99,56.0,3.6\nA0010,Aug-25,54,42.7,3.4\nA0014,Aug-25,32,21.2,4.0\nA0015,Aug-25,15,11.0,3.4\nA0016,Aug-25,37,22.7,3.3\nA0021,Aug-25,36,25.1,4.5\nA0024,Aug-25,49,43.2,3.6\nA0026,Aug-25,39,31.5,4.2\nA0027,Aug-25,9,5.9,4.1\nA0028,Aug-25,35,28.3,3.6\nA0033,Aug-25,26,19.8,3.4\nA0034,Aug-25,52,40.5,4.4\nA0035,Aug-25,20,13.4,3.3\nA0036,Aug-25,87,60.2,4.1\nA0037,Aug-25,25,17.4,3.6\nA0038,Aug-25,202,168.7,4.1\nA0039,Aug-25,43,24.4,3.7\nA0042,Aug-25,28,22.8,4.1\nA0044,Aug-25,9,8.0,4.0\nA0045,Aug-25,29,24.3,3.7\nA0049,Aug-25,42,35.6,4.1\nA0053,Aug-25,59,33.0,4.0\nA0055,Aug-25,54,30.9,3.8\nA0056,Aug-25,84,62.1,4.2\nA0058,Aug-25,44,31.3,3.4\nA0003,Sep-25,154,86.5,3.2\nA0004,Sep-25,76,58.1,3.5\nA0005,Sep-25,39,22.5,4.2\nA0006,Sep-25,27,21.4,4.2\nA0007,Sep-25,34,26.8,4.4\nA0008,Sep-25,122,71.1,3.9\nA0010,Sep-25,68,60.2,3.4\nA0014,Sep-25,43,29.6,3.7\nA0015,Sep-25,21,15.3,3.4\nA0016,Sep-25,99,62.7,3.4\nA0021,Sep-25,47,33.4,4.2\nA0024,Sep-25,69,55.8,4.0\nA0026,Sep-25,53,42.1,3.9\nA0027,Sep-25,11,7.9,4.2\nA0028,Sep-25,47,37.5,3.4\nA0033,Sep-25,32,26.4,3.5\nA0034,Sep-25,67,53.2,4.4\nA0035,Sep-25,23,15.3,3.4\nA0036,Sep-25,117,79.4,4.2\nA0037,Sep-25,31,23.0,3.3\nA0038,Sep-25,227,187.8,4.4\nA0039,Sep-25,52,31.2,4.1\nA0042,Sep-25,39,32.4,4.0\nA0044,Sep-25,12,10.2,4.2\nA0045,Sep-25,38,29.5,3.5\nA0049,Sep-25,53,41.9,3.9\nA0053,Sep-25,73,40.8,3.8\nA0055,Sep-25,69,39.9,3.7\nA0056,Sep-25,106,81.2,4.3\nA0058,Sep-25,56,41.3,3.3\nA0003,Oct-25,142,84.1,3.4\nA0004,Oct-25,76,57.7,3.6\nA0005,Oct-25,39,24.7,4.3\nA0006,Oct-25,27,22.1,4.1\nA0007,Oct-25,33,25.5,4.5\nA0008,Oct-25,125,71.0,3.8\nA0010,Oct-25,73,62.8,3.5\nA0014,Oct-25,38,26.0,4.0\nA0015,Oct-25,19,13.7,3.3\nA0016,Oct-25,99,65.8,3.4\nA0021,Oct-25,53,38.1,4.6\nA0024,Oct-25,62,53.4,3.9\nA0026,Oct-25,49,41.5,4.0\nA0027,Oct-25,12,8.7,4.3\nA0028,Oct-25,45,39.9,3.5\nA0033,Oct-25,31,26.9,3.3\nA0034,Oct-25,69,55.0,4.2\nA0035,Oct-25,24,15.8,3.5\nA0036,Oct-25,127,93.0,4.2\nA0037,Oct-25,32,24.7,3.2\nA0038,Oct-25,235,195.6,4.0\nA0039,Oct-25,48,26.6,3.8\nA0042,Oct-25,36,28.0,4.0\nA0044,Oct-25,11,9.5,4.5\nA0045,Oct-25,43,35.0,3.5\nA0049,Oct-25,51,42.6,4.1\nA0053,Oct-25,74,44.6,3.9\nA0055,Oct-25,78,48.0,3.7\nA0056,Oct-25,109,91.4,4.5\nA0058,Oct-25,58,43.5,3.3\nA0003,Nov-25,127,77.1,3.4\nA0004,Nov-25,67,53.0,3.7\nA0005,Nov-25,41,24.5,4.3\nA0006,Nov-25,27,21.1,4.4\nA0007,Nov-25,33,28.4,4.4\nA0008,Nov-25,133,77.8,3.8\nA0010,Nov-25,70,55.1,3.4\nA0014,Nov-25,38,24.9,3.9\nA0015,Nov-25,18,13.3,3.4\nA0016,Nov-25,108,71.1,3.5\nA0021,Nov-25,46,34.2,4.5\nA0024,Nov-25,65,52.3,3.8\nA0026,Nov-25,48,41.5,4.0\nA0027,Nov-25,10,7.3,4.3\nA0028,Nov-25,46,40.0,3.5\nA0033,Nov-25,32,25.3,3.3\nA0034,Nov-25,35,25.8,4.3\nA0035,Nov-25,27,16.0,3.3\nA0036,Nov-25,105,73.3,4.3\nA0037,Nov-25,29,21.1,3.4\nA0038,Nov-25,246,208.1,4.3\nA0039,Nov-25,53,29.5,3.6\nA0042,Nov-25,40,32.7,3.7\nA0044,Nov-25,12,9.8,4.2\nA0045,Nov-25,36,28.4,3.4\nA0049,Nov-25,48,38.7,4.2\nA0053,Nov-25,63,36.3,3.6\nA0055,Nov-25,68,38.0,3.8\nA0056,Nov-25,108,84.7,4.4\nA0058,Nov-25,54,40.6,3.1\nA0003,Dec-25,126,72.8,3.2\nA0004,Dec-25,61,45.9,3.7\nA0005,Dec-25,36,22.1,4.2\nA0006,Dec-25,22,18.5,4.4\nA0007,Dec-25,31,26.7,4.5\nA0008,Dec-25,109,63.9,3.6\nA0010,Dec-25,64,56.0,3.4\nA0014,Dec-25,34,21.8,3.8\nA0015,Dec-25,17,13.7,3.4\nA0016,Dec-25,96,63.8,3.4\nA0021,Dec-25,39,29.1,4.2\nA0024,Dec-25,59,51.0,3.6\nA0026,Dec-25,41,33.5,4.0\nA0027,Dec-25,9,6.4,4.1\nA0028,Dec-25,38,31.9,3.4\nA0033,Dec-25,29,23.4,3.6\nA0034,Dec-25,57,44.0,4.2\nA0035,Dec-25,22,13.4,3.2\nA0036,Dec-25,109,80.5,4.2\nA0037,Dec-25,28,20.4,3.5\nA0038,Dec-25,223,171.2,4.3\nA0039,Dec-25,45,24.5,3.7\nA0042,Dec-25,32,25.9,3.9\nA0044,Dec-25,10,8.5,4.4\nA0045,Dec-25,36,29.2,3.4\nA0049,Dec-25,43,37.1,4.1\nA0053,Dec-25,60,34.2,4.0\nA0055,Dec-25,64,39.4,3.6\nA0056,Dec-25,104,79.8,4.5\nA0058,Dec-25,46,35.3,3.4\nA0003,Jan-26,128,76.9,3.3\nA0004,Jan-26,66,49.9,3.7\nA0005,Jan-26,38,23.7,4.2\nA0006,Jan-26,24,20.6,4.1\nA0007,Jan-26,31,26.0,4.5\nA0008,Jan-26,117,68.3,3.8\nA0010,Jan-26,63,50.0,3.3\nA0014,Jan-26,38,27.4,4.1\nA0015,Jan-26,18,13.8,3.3\nA0016,Jan-26,106,64.4,3.5\nA0021,Jan-26,43,31.6,4.5\nA0024,Jan-26,67,57.3,3.6\nA0026,Jan-26,41,34.8,4.1\nA0027,Jan-26,9,6.2,4.2\nA0028,Jan-26,42,35.4,3.3\nA0033,Jan-26,27,20.7,3.5\nA0034,Jan-26,58,41.1,4.4\nA0035,Jan-26,23,14.3,3.4\nA0036,Jan-26,108,78.1,4.1\nA0037,Jan-26,28,19.6,3.6\nA0038,Jan-26,213,176.0,4.3\nA0039,Jan-26,46,25.8,3.8\nA0042,Jan-26,37,30.3,4.3\nA0044,Jan-26,10,8.3,4.1\nA0045,Jan-26,37,32.8,3.6\nA0049,Jan-26,45,35.2,4.1\nA0053,Jan-26,58,33.3,3.9\nA0055,Jan-26,61,38.4,3.7\nA0056,Jan-26,100,80.2,4.4\nA0058,Jan-26,45,34.4,3.1\nA0003,Feb-26,108,68.1,3.2\nA0004,Feb-26,65,53.4,3.7\nA0005,Feb-26,32,20.0,4.2\nA0006,Feb-26,21,17.3,4.2\nA0007,Feb-26,24,19.4,4.6\nA0008,Feb-26,110,70.8,3.8\nA0010,Feb-26,56,45.7,3.4\nA0014,Feb-26,30,21.8,4.0\nA0015,Feb-26,15,11.2,3.4\nA0016,Feb-26,84,51.9,3.3\nA0021,Feb-26,40,28.0,4.4\nA0024,Feb-26,53,44.7,3.8\nA0026,Feb-26,36,30.0,4.0\nA0027,Feb-26,8,5.5,4.1\nA0028,Feb-26,36,31.7,3.7\nA0033,Feb-26,26,22.6,3.6\nA0034,Feb-26,51,41.0,4.3\nA0035,Feb-26,21,13.0,3.4\nA0036,Feb-26,85,57.8,4.2\nA0037,Feb-26,25,17.9,3.4\nA0039,Feb-26,41,24.3,3.9\nA0042,Feb-26,32,24.9,3.9\nA0044,Feb-26,9,7.7,4.0\nA0045,Feb-26,34,28.1,3.6\nA0049,Feb-26,44,38.7,4.2\nA0053,Feb-26,49,27.7,3.7\nA0055,Feb-26,58,34.7,3.8\nA0056,Feb-26,99,78.5,4.3\nA0058,Feb-26,38,27.6,3.3\nA0003,Mar-26,139,84.4,3.5\nA0004,Mar-26,78,61.9,3.6\nA0005,Mar-26,40,25.0,4.2\nA0006,Mar-26,28,22.6,4.0\nA0007,Mar-26,31,26.8,4.5\nA0008,Mar-26,136,79.9,3.7\nA0010,Mar-26,66,53.5,3.5\nA0014,Mar-26,41,27.8,3.7\nA0015,Mar-26,19,13.8,3.3\nA0016,Mar-26,119,76.1,3.4\nA0021,Mar-26,49,34.4,4.5\nA0024,Mar-26,75,64.8,3.6\nA0026,Mar-26,50,40.3,4.0\nA0027,Mar-26,10,6.5,4.3\nA0028,Mar-26,44,36.2,3.6\nA0033,Mar-26,31,24.3,3.5\nA0034,Mar-26,71,50.4,4.3\nA0035,Mar-26,26,17.0,3.7\nA0036,Mar-26,117,86.4,4.3\nA0037,Mar-26,30,20.6,3.4\nA0039,Mar-26,53,30.1,3.7\nA0042,Mar-26,44,33.8,4.0\nA0044,Mar-26,12,10.5,4.2\nA0045,Mar-26,44,36.1,3.5\nA0049,Mar-26,59,46.9,4.3\nA0053,Mar-26,70,40.3,3.7\nA0055,Mar-26,107,62.1,3.4\nA0056,Mar-26,120,90.3,4.2\nA0058,Mar-26,59,43.2,3.1\nA0003,Apr-26,127,80.5,3.4\nA0004,Apr-26,78,66.2,3.7\nA0005,Apr-26,43,27.4,4.0\nA0006,Apr-26,27,21.8,4.2\nA0007,Apr-26,33,28.2,4.4\nA0008,Apr-26,130,73.0,4.0\nA0010,Apr-26,72,64.9,3.6\nA0014,Apr-26,41,27.7,4.0\nA0015,Apr-26,20,15.6,3.6\nA0016,Apr-26,133,81.2,3.4\nA0021,Apr-26,45,31.7,4.2\nA0024,Apr-26,73,58.1,3.8\nA0026,Apr-26,48,38.7,3.9\nA0027,Apr-26,10,7.2,4.1\nA0028,Apr-26,48,38.8,3.4\nA0033,Apr-26,33,28.2,3.2\nA0034,Apr-26,75,58.0,4.3\nA0035,Apr-26,27,16.2,3.5\nA0036,Apr-26,121,85.9,4.2\nA0037,Apr-26,29,21.0,3.2\nA0038,Apr-26,256,193.8,4.3\nA0039,Apr-26,51,29.6,3.5\nA0042,Apr-26,40,33.8,4.1\nA0044,Apr-26,11,9.1,4.2\nA0045,Apr-26,47,40.4,3.7\nA0049,Apr-26,55,48.2,4.3\nA0053,Apr-26,69,42.6,3.8\nA0055,Apr-26,99,60.1,3.4\nA0056,Apr-26,118,88.6,4.4\nA0058,Apr-26,53,39.0,3.3\nA0003,May-26,138,79.4,3.2\nA0004,May-26,88,67.1,3.4\nA0005,May-26,40,22.9,4.3\nA0006,May-26,28,24.1,4.2\nA0007,May-26,29,24.8,4.4\nA0008,May-26,127,73.4,3.6\nA0010,May-26,67,58.1,3.4\nA0014,May-26,40,26.7,3.9\nA0015,May-26,21,15.5,3.3\nA0016,May-26,122,78.1,3.5\nA0021,May-26,50,39.6,4.4\nA0024,May-26,81,68.5,3.8\nA0026,May-26,40,35.2,4.1\nA0027,May-26,10,6.9,4.2\nA0028,May-26,48,41.6,3.3\nA0033,May-26,30,23.9,3.5\nA0034,May-26,74,56.8,4.3\nA0035,May-26,27,17.7,3.5\nA0036,May-26,116,83.5,4.1\nA0037,May-26,27,19.2,3.5\nA0038,May-26,273,229.1,4.2\nA0039,May-26,53,29.4,3.8\nA0042,May-26,40,34.6,4.1\nA0044,May-26,11,9.6,4.1\nA0045,May-26,45,34.9,3.6\nA0049,May-26,55,45.7,4.2\nA0053,May-26,68,38.3,3.8\nA0055,May-26,107,60.9,3.4\nA0056,May-26,121,92.3,4.3\nA0058,May-26,50,36.0,3.1\nA0003,Jun-26,123,72.6,3.4\nA0004,Jun-26,75,59.4,3.7\nA0005,Jun-26,35,21.9,4.4\nA0006,Jun-26,24,19.6,4.1\nA0007,Jun-26,29,25.0,4.4\nA0008,Jun-26,125,70.2,3.7\nA0010,Jun-26,67,57.6,3.6\nA0014,Jun-26,36,24.1,4.0\nA0015,Jun-26,19,14.4,3.5\nA0016,Jun-26,116,72.5,3.5\nA0021,Jun-26,44,31.9,4.6\nA0024,Jun-26,73,61.1,3.5\nA0026,Jun-26,41,36.4,3.9\nA0027,Jun-26,8,5.3,4.2\nA0028,Jun-26,42,33.5,3.4\nA0033,Jun-26,29,24.7,3.7\nA0034,Jun-26,68,53.9,4.3\nA0035,Jun-26,27,16.9,3.3\nA0036,Jun-26,108,79.2,4.2\nA0037,Jun-26,28,19.9,3.5\nA0038,Jun-26,253,209.2,4.2\nA0039,Jun-26,48,27.8,3.8\nA0042,Jun-26,39,29.9,4.0\nA0044,Jun-26,11,9.6,4.3\nA0045,Jun-26,63,49.9,3.3\nA0049,Jun-26,51,43.4,4.2\nA0053,Jun-26,64,37.9,3.8\nA0055,Jun-26,98,61.4,3.5\nA0056,Jun-26,115,91.6,4.5\nA0058,Jun-26,49,35.0,3.3\nA0003,Jul-26,112,62.9,3.4\nA0004,Jul-26,74,55.9,3.7\nA0005,Jul-26,33,20.7,4.4\nA0006,Jul-26,26,20.0,4.3\nA0007,Jul-26,27,20.9,4.6\nA0008,Jul-26,114,64.4,3.8\nA0010,Jul-26,62,50.6,3.5\nA0014,Jul-26,40,26.6,4.0\nA0015,Jul-26,19,13.6,3.5\nA0016,Jul-26,114,75.9,3.2\nA0021,Jul-26,46,35.5,4.4\nA0024,Jul-26,70,61.1,4.0\nA0026,Jul-26,39,33.1,4.0\nA0027,Jul-26,8,5.3,4.3\nA0028,Jul-26,42,33.9,3.7\nA0033,Jul-26,30,22.9,3.5\nA0034,Jul-26,71,56.6,4.3\nA0035,Jul-26,24,16.1,3.3\nA0036,Jul-26,111,81.5,4.1\nA0037,Jul-26,27,19.6,3.4\nA0038,Jul-26,245,204.2,4.4\nA0039,Jul-26,49,26.0,4.0\nA0042,Jul-26,42,33.1,4.0\nA0044,Jul-26,10,8.5,4.2\nA0045,Jul-26,37,32.3,3.7\nA0049,Jul-26,47,37.8,4.0\nA0053,Jul-26,61,35.8,4.1\nA0055,Jul-26,98,57.8,3.4\nA0056,Jul-26,127,102.6,4.3\nA0058,Jul-26,47,33.6,3.2\nA0003,Aug-26,98,56.1,3.4\nA0004,Aug-26,76,61.7,3.6\nA0005,Aug-26,34,20.5,4.2\nA0006,Aug-26,21,16.0,4.2\nA0007,Aug-26,25,19.4,4.5\nA0008,Aug-26,100,58.7,3.8\nA0010,Aug-26,56,46.0,3.5\nA0014,Aug-26,32,21.7,3.8\nA0015,Aug-26,15,11.8,3.2\nA0016,Aug-26,107,64.2,3.5\nA0021,Aug-26,38,27.6,4.4\nA0024,Aug-26,70,58.3,3.8\nA0026,Aug-26,36,32.0,4.0\nA0027,Aug-26,7,5.0,4.2\nA0028,Aug-26,37,33.0,3.5\nA0033,Aug-26,28,23.7,3.5\nA0034,Aug-26,66,53.2,4.3\nA0035,Aug-26,21,12.8,3.4\nA0036,Aug-26,93,63.5,4.3\nA0037,Aug-26,22,17.0,3.6\nA0038,Aug-26,208,170.0,4.1\nA0039,Aug-26,44,23.4,4.0\nA0042,Aug-26,34,29.1,4.2\nA0044,Aug-26,8,6.9,4.3\nA0045,Aug-26,37,32.6,3.6\nA0049,Aug-26,43,34.2,4.1\nA0053,Aug-26,56,35.3,4.0\nA0055,Aug-26,82,48.4,3.7\nA0056,Aug-26,107,87.2,4.3\nA0058,Aug-26,41,29.8,3.4\nA0003,Sep-26,132,82.4,3.3\nA0004,Sep-26,87,70.7,3.6\nA0005,Sep-26,38,21.3,4.1\nA0006,Sep-26,26,21.9,4.4\nA0007,Sep-26,29,22.6,4.5\nA0008,Sep-26,132,82.4,3.6\nA0010,Sep-26,70,57.3,3.5\nA0014,Sep-26,46,33.4,3.8\nA0015,Sep-26,22,15.7,3.1\nA0016,Sep-26,151,91.6,3.3\nA0021,Sep-26,46,35.1,4.4\nA0024,Sep-26,94,82.3,3.7\nA0026,Sep-26,41,34.5,3.9\nA0027,Sep-26,9,6.5,4.2\nA0028,Sep-26,47,36.5,3.4\nA0033,Sep-26,33,26.0,3.3\nA0034,Sep-26,75,53.2,4.3\nA0035,Sep-26,28,18.8,3.4\nA0036,Sep-26,125,91.2,4.3\nA0037,Sep-26,30,22.1,3.5\nA0038,Sep-26,283,237.2,4.2\nA0039,Sep-26,53,28.0,3.7\nA0042,Sep-26,50,38.8,4.1\nA0044,Sep-26,11,9.0,3.9\nA0045,Sep-26,51,41.7,3.6\nA0049,Sep-26,63,51.0,3.9\nA0053,Sep-26,67,40.1,4.1\nA0055,Sep-26,113,70.3,3.2\nA0056,Sep-26,146,115.0,4.2\nA0058,Sep-26,53,36.8,3.1\nA0003,Oct-26,126,78.8,3.3\nA0004,Oct-26,103,87.6,3.5\nA0005,Oct-26,43,27.4,4.0\nA0006,Oct-26,30,23.2,4.3\nA0007,Oct-26,30,23.7,4.4\nA0008,Oct-26,144,89.5,3.6\nA0010,Oct-26,71,61.6,3.4\nA0014,Oct-26,46,33.7,3.6\nA0015,Oct-26,21,17.0,3.4\nA0016,Oct-26,162,97.3,3.3\nA0021,Oct-26,54,37.8,4.1\nA0024,Oct-26,99,78.4,3.8\nA0026,Oct-26,42,34.3,3.9\nA0027,Oct-26,10,7.0,4.1\nA0028,Oct-26,43,34.2,3.4\nA0033,Oct-26,32,25.6,3.5\nA0034,Oct-26,87,68.9,4.3\nA0035,Oct-26,29,17.8,3.2\nA0036,Oct-26,129,93.8,4.0\nA0037,Oct-26,30,21.7,3.4\nA0038,Oct-26,290,223.1,4.1\nA0039,Oct-26,53,30.7,4.0\nA0042,Oct-26,50,42.4,3.8\nA0044,Oct-26,10,8.0,4.0\nA0045,Oct-26,46,40.6,3.6\nA0049,Oct-26,59,51.7,4.1\nA0053,Oct-26,71,41.2,3.8\nA0055,Oct-26,103,61.1,3.4\nA0056,Oct-26,148,112.9,4.3\nA0058,Oct-26,53,38.9,3.4\n";
+'use strict';
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const NS = 'http://www.w3.org/2000/svg';
+const fmt = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('ko-KR', {minimumFractionDigits: d, maximumFractionDigits: d});
+const pct = (v, d = 1) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v * 100).toFixed(d) + '%';
+const mlabel = (m) => m.slice(2, 4) + '.' + m.slice(5);
+const mkor = (m) => `${m.slice(0, 4)}년 ${+m.slice(5)}월`;
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function h(tag, attrs = {}, text) { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+const css = (v) => getComputedStyle($('.viz-root')).getPropertyValue(v).trim();
+const mean = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+const std = (a) => { if (a.length < 2) return null; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
+const quantile = (a, q) => { const s = [...a].sort((x, y) => x - y); const p = (s.length - 1) * q; const lo = Math.floor(p), hi = Math.ceil(p); return s[lo] + (s[hi] - s[lo]) * (p - lo); };
+function pearson(xs, ys) {
+  const p = xs.map((x, i) => [x, ys[i]]).filter(([x, y]) => x != null && y != null && isFinite(x) && isFinite(y));
+  if (p.length < 3) return null; const mx = mean(p.map(z => z[0])), my = mean(p.map(z => z[1]));
+  let a = 0, b = 0, c = 0; p.forEach(([x, y]) => { a += (x - mx) * (y - my); b += (x - mx) ** 2; c += (y - my) ** 2; });
+  return b && c ? a / Math.sqrt(b * c) : null;
+}
+function linfit(xs, ys) { const n = xs.length; if (n < 2) return null; const mx = mean(xs), my = mean(ys); let a = 0, b = 0; xs.forEach((x, i) => { a += (x - mx) * (ys[i] - my); b += (x - mx) ** 2; }); const slope = b ? a / b : 0; return {slope, icpt: my - slope * mx}; }
+const rf = (r) => r == null ? '—' : (r < 0 ? '−' : '') + Math.abs(r).toFixed(2);
+const corrWord = (r) => r == null ? '계산 불가' : Math.abs(r) < 0.1 ? '거의 없음' : Math.abs(r) < 0.3 ? (r > 0 ? '약한 양(+)의 관계' : '약한 음(−)의 관계') : Math.abs(r) < 0.5 ? (r > 0 ? '중간 정도 양(+)의 관계' : '중간 정도 음(−)의 관계') : (r > 0 ? '강한 양(+)의 관계' : '강한 음(−)의 관계');
+
+/* ================= 파일 읽기 ================= */
+function decode(buf) {
+  try { return new TextDecoder('utf-8', {fatal: true}).decode(buf).replace(/^﻿/, ''); }
+  catch { try { return new TextDecoder('euc-kr').decode(buf); } catch { return new TextDecoder('utf-8').decode(buf); } }
+}
+function parseCSV(text) {
+  const first = text.split(/\r?\n/, 1)[0] || '';
+  const cnt = (ch) => first.split(ch).length - 1;
+  const delim = cnt('\t') > cnt(',') ? '\t' : cnt(';') > cnt(',') ? ';' : ',';
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === delim) { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => String(x).trim() !== ''));
+}
+const MON = {jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12};
+function parseMonth(raw) {
+  if (raw == null) return null; let s = String(raw).trim(); if (!s) return null;
+  const yy = (y) => { y = +y; return y < 100 ? 2000 + y : y; };
+  const ok = (y, m) => (m >= 1 && m <= 12 && y >= 1990 && y <= 2100) ? `${y}-${String(m).padStart(2, '0')}` : null;
+  let m;
+  if (/^\d{5}(\.\d+)?$/.test(s) && +s > 20000 && +s < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(+s) * 864e5); return ok(d.getUTCFullYear(), d.getUTCMonth() + 1); }
+  if ((m = s.match(/^(\d{4})(\d{2})(\d{2})?$/))) return ok(+m[1], +m[2]);
+  if ((m = s.match(/^(\d{4})\s*[-./년]\s*(\d{1,2})/))) return ok(+m[1], +m[2]);
+  if ((m = s.match(/^([A-Za-z]{3})[a-z]*\.?[\s\-./']*(\d{2,4})$/)) && MON[m[1].toLowerCase()]) return ok(yy(m[2]), MON[m[1].toLowerCase()]);
+  if ((m = s.match(/^(\d{2,4})[\s\-./']*([A-Za-z]{3})[a-z]*$/)) && MON[m[2].toLowerCase()]) return ok(yy(m[1]), MON[m[2].toLowerCase()]);
+  if ((m = s.match(/^(\d{1,2})\s*[-./]\s*(\d{4})$/))) return ok(+m[2], +m[1]);
+  if ((m = s.match(/^(\d{2})\s*[-./년]\s*(\d{1,2})월?$/))) return ok(yy(m[1]), +m[2]);
+  return null;
+}
+const parseNum = (v) => { if (v == null) return null; const s = String(v).replace(/[,\s%명점건]/g, ''); if (s === '' || s === '-' || /^n\/?a$/i.test(s)) return null; const n = Number(s); return isFinite(n) ? n : NaN; };
+
+const FIELDS = [
+  {k: 'org', t: '기관코드', req: true, pats: ['기관코드', '기관명', '기관', '코드', 'orgcode', 'org', 'institution', 'id']},
+  {k: 'month', t: '기준월', req: true, pats: ['기준월', '기준년월', '년월', '연월', '기준일', '월', 'month', 'yearmonth', 'ym', 'date']},
+  {k: 'u', t: '이용자수', req: true, pats: ['이용자수', '이용자', '이용인원', '인원', 'users', 'user']},
+  {k: 'd', t: '일평균이용', req: false, pats: ['일평균이용', '일평균', '일평균이용건수', 'daily', 'dailyavg']},
+  {k: 's', t: '만족도', req: false, pats: ['만족도', '만족', 'satisfaction', 'score', 'csat']},
+];
+const norm = (x) => String(x).toLowerCase().replace(/[\s_\-()]/g, '');
+function autoMap(header) {
+  const H = header.map(norm); const used = new Set(); const map = {};
+  for (const f of FIELDS) {
+    let idx = -1;
+    for (const p of f.pats) { idx = H.findIndex((x, i) => !used.has(i) && x === norm(p)); if (idx >= 0) break; }
+    if (idx < 0) for (const p of f.pats) { if (p.length < 2) continue; idx = H.findIndex((x, i) => !used.has(i) && x.includes(norm(p))); if (idx >= 0) break; }
+    if (idx >= 0) { used.add(idx); map[f.k] = idx; } else map[f.k] = -1;
+  }
+  return map;
+}
+
+/* ================= 상태 ================= */
+const S = {files: [], store: new Map(), dupWithin: 0, bad: [], hasS: false, hasD: false, A: null, selOrg: '', thr: 0.3, sortK: 'u3', sortAsc: false};
+
+function ingest(name, text) {
+  const rows = parseCSV(text);
+  if (rows.length < 2) return {name, error: '행이 없습니다'};
+  const header = rows[0].map(x => String(x).trim());
+  const map = autoMap(header);
+  S.files.push({name, header, rows: rows.slice(1), map});
+  return {name, n: rows.length - 1, map, header};
+}
+function rebuild() {
+  S.store = new Map(); S.dupWithin = 0; S.bad = []; S.hasS = false; S.hasD = false; S.dupAcross = 0;
+  S.files.forEach(f => {
+    const seen = new Set(); const mp = f.map;
+    if (mp.s >= 0) S.hasS = true; if (mp.d >= 0) S.hasD = true;
+    if (mp.org < 0 || mp.month < 0 || mp.u < 0) { f.status = '필수 열(기관코드·기준월·이용자수)을 찾지 못했습니다'; return; }
+    let okN = 0;
+    f.rows.forEach((r, i) => {
+      const org = String(r[mp.org] ?? '').trim(); const month = parseMonth(r[mp.month]);
+      const u = parseNum(r[mp.u]); const d = mp.d >= 0 ? parseNum(r[mp.d]) : null; const s = mp.s >= 0 ? parseNum(r[mp.s]) : null;
+      const why = !org ? '기관코드 없음' : !month ? `기준월 인식 불가("${r[mp.month] ?? ''}")` : (u == null || Number.isNaN(u)) ? '이용자수 숫자 아님' : u < 0 ? '이용자수 음수' : null;
+      if (why) { S.bad.push({file: f.name, line: i + 2, why}); return; }
+      const key = org + '|' + month;
+      if (seen.has(key)) S.dupWithin++; else if (S.store.has(key)) S.dupAcross++;
+      seen.add(key);
+      S.store.set(key, {org, month, u, d: Number.isNaN(d) ? null : d, s: Number.isNaN(s) ? null : s, file: f.name});
+      okN++;
+    });
+    f.status = `${fmt(okN)}행 사용`;
+  });
+}
+
+/* ================= 분석 ================= */
+function monthAdd(m, k) { let y = +m.slice(0, 4), mo = +m.slice(5) - 1 + k; y += Math.floor(mo / 12); mo = ((mo % 12) + 12) % 12; return `${y}-${String(mo + 1).padStart(2, '0')}`; }
+function monthIdx(m) { return (+m.slice(0, 4)) * 12 + (+m.slice(5)) - 1; }
+
+function analyze() {
+  const recs = [...S.store.values()];
+  if (!recs.length) return null;
+  const A = {};
+  const ms = [...new Set(recs.map(r => r.month))].sort();
+  const months = []; for (let m = ms[0]; m <= ms[ms.length - 1]; m = monthAdd(m, 1)) months.push(m);
+  const orgs = [...new Set(recs.map(r => r.org))].sort((a, b) => a.localeCompare(b, 'ko', {numeric: true}));
+  A.months = months; A.orgs = orgs; A.last = months[months.length - 1];
+  const by = {}; recs.forEach(r => { (by[r.org] ||= {})[r.month] = r; });
+  A.by = by;
+  const hasS = S.hasS && recs.some(r => r.s != null); const hasD = S.hasD && recs.some(r => r.d != null);
+  A.hasS = hasS; A.hasD = hasD;
+
+  // 척도
+  const sv = recs.map(r => r.s).filter(v => v != null);
+  const maxS = sv.length ? Math.max(...sv) : 5;
+  const scale = maxS <= 5 ? 5 : maxS <= 7 ? 7 : maxS <= 10 ? 10 : 100; const sMin = scale >= 10 ? 0 : 1;
+  A.scale = scale; A.sMin = sMin; A.sDec = scale === 100 ? 1 : 2;
+  A.gradeHi = +(scale * 0.8).toFixed(2); A.gradeLo = +(scale * 0.7).toFixed(2);
+
+  // 품질
+  const missing = []; orgs.forEach(o => months.forEach(m => { if (!by[o][m]) missing.push([o, m]); }));
+  const firstSeen = {}; orgs.forEach(o => { firstSeen[o] = months.find(m => by[o][m]); });
+  A.quality = {rows: recs.length, expected: orgs.length * months.length, missing, dup: S.dupWithin, dupAcross: S.dupAcross, bad: S.bad,
+    naS: hasS ? recs.filter(r => r.s == null).length : null, naD: hasD ? recs.filter(r => r.d == null).length : null,
+    sOut: recs.filter(r => r.s != null && (r.s < sMin || r.s > scale)).length, zeroU: recs.filter(r => r.u === 0).length};
+  const descOf = (arr) => arr.length ? {mean: mean(arr), std: std(arr), min: Math.min(...arr), med: median(arr), max: Math.max(...arr), n: arr.length} : null;
+  A.desc = [['이용자수', descOf(recs.map(r => r.u)), 1]];
+  if (hasD) A.desc.push(['일평균이용', descOf(recs.map(r => r.d).filter(v => v != null)), 1]);
+  if (hasS) A.desc.push(['만족도', descOf(sv), A.sDec]);
+
+  // 기관-월 파생
+  const long = [];
+  orgs.forEach(o => {
+    const ser = months.map(m => by[o][m] || null);
+    const us = ser.filter(Boolean).map(r => r.u); const om = mean(us);
+    const ss = ser.filter(r => r && r.s != null).map(r => r.s); const osm = mean(ss);
+    ser.forEach((r, i) => {
+      if (!r) return; const p = i > 0 ? ser[i - 1] : null; const ly = i >= 12 ? ser[i - 12] : null;
+      long.push({org: o, month: r.month, mi: i, u: r.u, d: r.d, s: r.s,
+        mom: p && p.u > 0 ? r.u / p.u - 1 : null, yoy: ly && ly.u > 0 ? r.u / ly.u - 1 : null,
+        intensity: r.d != null && r.u > 0 ? r.d / r.u : null,
+        uDev: om ? r.u / om - 1 : null, sDev: r.s != null && osm != null ? r.s - osm : null, cal: +r.month.slice(5)});
+    });
+  });
+  A.long = long;
+
+  // 월별 집계
+  A.monthly = months.map((m, i) => {
+    const rs = orgs.map(o => by[o][m]).filter(Boolean);
+    const users = rs.reduce((a, r) => a + r.u, 0);
+    const rsS = rs.filter(r => r.s != null); const wden = rsS.reduce((a, r) => a + r.u, 0);
+    return {m, n: rs.length, users: rs.length ? users : null,
+      wsat: rsS.length && wden ? rsS.reduce((a, r) => a + r.s * r.u, 0) / wden : null,
+      ssat: rsS.length ? mean(rsS.map(r => r.s)) : null,
+      daily: hasD ? rs.reduce((a, r) => a + (r.d || 0), 0) : null};
+  });
+  A.monthly.forEach((r, i, arr) => {
+    const w = arr.slice(Math.max(0, i - 2), i + 1); r.ma3 = i >= 2 && w.every(z => z.users != null) ? mean(w.map(z => z.users)) : null;
+    r.mom = i > 0 && arr[i - 1].users ? r.users / arr[i - 1].users - 1 : null;
+    r.yoy = i >= 12 && arr[i - 12].users ? r.users / arr[i - 12].users - 1 : null;
+  });
+
+  // 비교 구간
+  const W = Math.min(3, months.length); A.W = W;
+  A.recent = months.slice(-W);
+  if (months.length >= 12 + W) { A.base = A.recent.map(m => monthAdd(m, -12)); A.baseLabel = '전년 같은 기간'; A.growLabel = '전년비'; }
+  else if (months.length >= 2 * W) { A.base = months.slice(-2 * W, -W); A.baseLabel = `직전 ${W}개월`; A.growLabel = `직전 ${W}개월 대비`; }
+  else { A.base = null; A.baseLabel = null; A.growLabel = '비교 불가'; }
+  const rng = (arr) => arr.length === 1 ? mkor(arr[0]) : `${mkor(arr[0])}~${+arr[arr.length - 1].slice(5)}월`.replace(/(\d{4})년 (\d+)월~(\d+)월/, (x, y, a, b) => arr[0].slice(0, 4) === arr[arr.length - 1].slice(0, 4) ? `${y}년 ${a}~${b}월` : `${y}년 ${a}월~${arr[arr.length - 1].slice(0, 4)}년 ${b}월`);
+  A.recentLabel = rng(A.recent); A.baseRange = A.base ? rng(A.base) : null;
+
+  // 계절성
+  A.seasonOK = months.length >= 12;
+  if (A.seasonOK) {
+    A.season = {}; for (let c = 1; c <= 12; c++) { const v = long.filter(r => r.cal === c && r.uDev != null).map(r => r.uDev); A.season[c] = v.length ? mean(v) : null; }
+    // 추세 + 계절 기대값
+    const trendOf = {};
+    orgs.forEach(o => { const pts = long.filter(r => r.org === o && r.u > 0); if (pts.length >= 6) { const f = linfit(pts.map(r => r.mi), pts.map(r => Math.log(r.u))); trendOf[o] = f; } });
+    long.forEach(r => { const f = trendOf[r.org]; r.trend = f && r.u > 0 ? Math.exp(f.icpt + f.slope * r.mi) : null; r.detr = r.trend ? r.u / r.trend : null; });
+    A.sf = {}; for (let c = 1; c <= 12; c++) { const v = long.filter(r => r.cal === c && r.detr != null).map(r => r.detr); A.sf[c] = v.length ? median(v) : null; }
+    long.forEach(r => { r.expected = r.trend && A.sf[r.cal] ? r.trend * A.sf[r.cal] : null; r.resid = r.expected ? r.u / r.expected - 1 : null; });
+  }
+
+  // 기관별 요약
+  A.orgSum = orgs.map(o => {
+    const L = long.filter(r => r.org === o);
+    const rec = A.recent.map(m => by[o][m]).filter(Boolean);
+    const u3 = rec.length ? mean(rec.map(r => r.u)) : null;
+    const recS = rec.filter(r => r.s != null); const den = recS.reduce((a, r) => a + r.u, 0);
+    const s3 = recS.length ? (den ? recS.reduce((a, r) => a + r.s * r.u, 0) / den : mean(recS.map(r => r.s))) : null;
+    let growth = null; if (A.base) { const b = A.base.map(m => by[o][m]).filter(Boolean); const bm = b.length ? mean(b.map(r => r.u)) : null; growth = bm && u3 != null && rec.length === A.recent.length && b.length === A.base.length ? u3 / bm - 1 : null; }
+    const us = L.map(r => r.u); const f = linfit(L.map(r => r.mi), us);
+    const ints = L.map(r => r.intensity).filter(v => v != null);
+    return {org: o, u3, s3, growth, cv: us.length > 1 && mean(us) ? std(us) / mean(us) : null, slope: L.length >= 3 && f ? f.slope : null,
+      intensity: ints.length ? mean(ints) : null, n: L.length, recentN: rec.length};
+  });
+  const withU = A.orgSum.filter(o => o.u3 != null);
+  A.medU = median(withU.map(o => o.u3)); const withS = withU.filter(o => o.s3 != null); A.medS = withS.length ? median(withS.map(o => o.s3)) : null;
+  const q1 = withU.length >= 3 ? quantile(withU.map(o => o.u3), 1 / 3) : null, q2 = withU.length >= 3 ? quantile(withU.map(o => o.u3), 2 / 3) : null;
+  A.orgSum.forEach(o => {
+    o.size = o.u3 == null || q1 == null ? '—' : o.u3 <= q1 ? '소' : o.u3 <= q2 ? '중' : '대';
+    o.grade = o.s3 == null ? '—' : o.s3 >= A.gradeHi ? '우수' : o.s3 >= A.gradeLo ? '보통' : '미흡';
+    o.quad = o.u3 == null || o.s3 == null || A.medS == null ? '—' : o.u3 >= A.medU ? (o.s3 >= A.medS ? '핵심 우수' : '개선 시급') : (o.s3 >= A.medS ? '성장 잠재' : '관심 필요');
+  });
+
+  // 파레토
+  const sorted = [...withU].sort((a, b) => b.u3 - a.u3); const k = Math.max(1, Math.ceil(sorted.length * 0.2));
+  const tot = sorted.reduce((a, o) => a + o.u3, 0);
+  A.pareto = {k, share: tot ? sorted.slice(0, k).reduce((a, o) => a + o.u3, 0) / tot : null, top: sorted[0] || null};
+
+  // 상관
+  if (hasS) {
+    A.corr = {between: pearson(withS.map(o => o.u3), withS.map(o => o.s3)), pooled: pearson(long.map(r => r.u), long.map(r => r.s)),
+      within: pearson(long.map(r => r.uDev), long.map(r => r.sDev))};
+  }
+  if (hasD) A.corrD = pearson(long.map(r => r.u), long.map(r => r.d));
+  return A;
+}
+
+function flagsFor(A, thr) {
+  const mom = A.long.filter(r => r.mom != null && Math.abs(r.mom) >= thr);
+  const adj = A.seasonOK ? A.long.filter(r => r.resid != null && Math.abs(r.resid) >= thr) : null;
+  return {mom, adj};
+}
+
+/* ================= 그리기 도구 ================= */
+function niceTicks(min, max, n = 5) {
+  const span = max - min || 1; const step0 = span / n; const mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => span / s <= n) || mag * 10;
+  const t = []; for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) t.push(+v.toFixed(10)); return t;
+}
+function tipEl(c) { let t = c.querySelector('.tip'); if (!t) { t = h('div', {class: 'tip'}); c.appendChild(t); } return t; }
+function showTip(c, nodes, x, y) { const t = tipEl(c); t.replaceChildren(...nodes); t.style.opacity = 1; const W = c.clientWidth, tw = t.offsetWidth; let left = x + 12; if (left + tw > W) left = x - tw - 12; if (left < 0) left = 0; t.style.left = left + 'px'; t.style.top = Math.max(0, y - 10) + 'px'; }
+function hideTip(c) { const t = c.querySelector('.tip'); if (t) t.style.opacity = 0; }
+function tipLines(title, rows) { const out = [h('div')]; out[0].appendChild(h('b', {}, title)); rows.forEach(([k, v]) => { const d = h('div'); d.append(h('span', {class: 'k'}, k + ' '), document.createTextNode(v)); out.push(d); }); return out; }
+function clearSvg(c) { c.querySelectorAll('svg,.chart-empty').forEach(s => s.remove()); }
+function emptyMsg(c, msg) { clearSvg(c); c.prepend(h('div', {class: 'chart-empty'}, msg)); }
+// 문장 조립: 문자열 또는 [텍스트, 클래스] 또는 {b:텍스트}
+function sentence(parts, tag = 'span') { const e = h(tag); parts.forEach(p => { if (typeof p === 'string') e.appendChild(document.createTextNode(p)); else if (Array.isArray(p)) e.appendChild(h(p[1] === 'b' ? 'b' : 'b', p[1] && p[1] !== 'b' ? {class: p[1]} : {}, p[0])); }); return e; }
+function insight(parts, warn = false) { const d = sentence(parts, 'div'); d.className = 'insight' + (warn ? ' warn' : ''); return d; }
+function li(parts) { return sentence(parts, 'li'); }
+
+function lineChart(c, data, keys, opts) {
+  clearSvg(c);
+  const vals = data.flatMap(d => keys.map(k => d[k.key])).filter(v => v != null);
+  if (!vals.length) { emptyMsg(c, '표시할 값이 없습니다'); return; }
+  const W = c.clientWidth, H = opts.h || 260, m = {t: 10, r: 14, b: 28, l: 50};
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': opts.aria}); c.prepend(svg);
+  let lo = Math.min(...vals), hi = Math.max(...vals); if (opts.zero) lo = Math.min(0, lo);
+  const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.1 || 1; if (!opts.zero) lo -= pad; hi += pad;
+  const ticks = niceTicks(lo, hi, 5); lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length - 1]);
+  const n = data.length; const x = (i) => n === 1 ? (m.l + W - m.r) / 2 : m.l + (W - m.l - m.r) * i / (n - 1);
+  const y = (v) => m.t + (H - m.t - m.b) * (1 - (v - lo) / (hi - lo));
+  const g = el('g', {class: 'axis'}, svg);
+  ticks.forEach(t => { el('line', {x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: css('--grid')}, g); el('text', {x: m.l - 6, y: y(t) + 4, 'text-anchor': 'end'}, g).textContent = opts.yfmt(t); });
+  const every = Math.max(1, Math.ceil(n / (W < 520 ? 4 : 8)));
+  data.forEach((d, i) => { if ((i % every === 0 && n - 1 - i >= every / 2 + 0.5) || i === n - 1) el('text', {x: x(i), y: H - 8, 'text-anchor': n === 1 ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}, g).textContent = mlabel(d.m); });
+  keys.forEach(k => {
+    let ds = '', pen = false; const single = [];
+    data.forEach((d, i) => { const v = d[k.key]; if (v == null) { pen = false; return; } ds += (pen ? 'L' : 'M') + x(i) + ',' + y(v); const prevNull = i === 0 || data[i - 1][k.key] == null, nextNull = i === n - 1 || data[i + 1][k.key] == null; if (prevNull && nextNull) single.push(i); pen = true; });
+    el('path', {d: ds, fill: 'none', stroke: css(k.color), 'stroke-width': 2, 'stroke-dasharray': k.dash || '', 'stroke-linejoin': 'round'}, svg);
+    single.forEach(i => el('circle', {cx: x(i), cy: y(data[i][k.key]), r: 3, fill: css(k.color)}, svg));
+  });
+  const k0 = keys[0]; const li_ = n - 1;
+  if (data[li_][k0.key] != null) el('circle', {cx: x(li_), cy: y(data[li_][k0.key]), r: 4, fill: css(k0.color), stroke: css('--surface-1'), 'stroke-width': 2}, svg);
+  const cross = el('line', {y1: m.t, y2: H - m.b, stroke: css('--axis'), opacity: 0}, svg);
+  const dots = keys.map(k => el('circle', {r: 4, fill: css(k.color), stroke: css('--surface-1'), 'stroke-width': 2, opacity: 0}, svg));
+  const hit = el('rect', {x: m.l, y: m.t, width: Math.max(1, W - m.l - m.r), height: H - m.t - m.b, fill: 'transparent'}, svg);
+  hit.addEventListener('mousemove', (ev) => {
+    const r = svg.getBoundingClientRect(); const px = (ev.clientX - r.left) * W / r.width;
+    const i = n === 1 ? 0 : Math.max(0, Math.min(n - 1, Math.round((px - m.l) / ((W - m.l - m.r) / (n - 1)))));
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('opacity', 1);
+    keys.forEach((k, j) => { const v = data[i][k.key]; if (v == null) { dots[j].setAttribute('opacity', 0); return; } dots[j].setAttribute('cx', x(i)); dots[j].setAttribute('cy', y(v)); dots[j].setAttribute('opacity', 1); });
+    const rows = keys.map(k => [k.label, data[i][k.key] == null ? '데이터 없음' : opts.tfmt(data[i][k.key])]); if (opts.extra) rows.push(...opts.extra(i));
+    showTip(c, tipLines(mkor(data[i].m), rows), x(i) * r.width / W, (y(data[i][k0.key] ?? lo)) * r.height / H);
+  });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('opacity', 0); dots.forEach(d => d.setAttribute('opacity', 0)); hideTip(c); });
+}
+
+function hbar(c, rows, opts) {
+  clearSvg(c);
+  if (!rows.length) { emptyMsg(c, opts.empty || '표시할 값이 없습니다'); return; }
+  const W = c.clientWidth, rh = 18; const labW = Math.min(140, Math.max(48, Math.max(...rows.map(r => r.org.length)) * 7 + 8));
+  const m = {t: 6, r: 56, b: 6, l: labW}; const H = m.t + m.b + rows.length * rh;
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': opts.aria}); c.prepend(svg);
+  const vals = rows.map(r => r.v); let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals); const sp = (hi - lo) || 1; if (lo < 0) lo -= sp * 0.08;
+  const x = v => m.l + (W - m.l - m.r) * (v - lo) / ((hi - lo) || 1);
+  el('line', {x1: x(0), x2: x(0), y1: m.t, y2: H - m.b, stroke: css('--axis')}, svg);
+  rows.forEach((r, i) => {
+    if (r.gap) { el('text', {x: m.l, y: m.t + i * rh + rh / 2 + 4, fill: css('--text-secondary'), 'font-size': 11}, svg).textContent = '⋯'; return; }
+    const yy = m.t + i * rh; const x0 = Math.min(x(0), x(r.v)), w = Math.abs(x(r.v) - x(0)); const isSel = S.selOrg && r.org === S.selOrg;
+    el('rect', {x: x0, y: yy + 3, width: Math.max(1, w), height: rh - 6, rx: 3, fill: css(opts.color(r)), stroke: isSel ? css('--text-primary') : 'none', 'stroke-width': isSel ? 1.5 : 0}, svg);
+    const lt = el('text', {x: m.l - 6, y: yy + rh / 2 + 4, 'text-anchor': 'end', fill: css(isSel ? '--text-primary' : '--text-secondary'), 'font-size': 11, 'font-weight': isSel ? 700 : 400}, svg); lt.textContent = r.org.length > 18 ? r.org.slice(0, 17) + '…' : r.org;
+    el('text', {x: r.v >= 0 ? x(r.v) + 4 : x(r.v) - 4, y: yy + rh / 2 + 4, 'text-anchor': r.v >= 0 ? 'start' : 'end', fill: css('--text-primary'), 'font-size': 11}, svg).textContent = opts.vfmt(r.v);
+    const hit = el('rect', {x: 0, y: yy, width: W, height: rh, fill: 'transparent', style: 'cursor:pointer'}, svg);
+    hit.addEventListener('mousemove', (ev) => { const b = svg.getBoundingClientRect(); showTip(c, tipLines(r.org, opts.tip(r)), ev.clientX - b.left, ev.clientY - b.top); });
+    hit.addEventListener('mouseleave', () => hideTip(c));
+    hit.addEventListener('click', () => setOrg(r.org === S.selOrg ? '' : r.org));
+  });
+}
+
+/* ================= 화면 그리기 ================= */
+const QC = {'핵심 우수': 'q1', '개선 시급': 'q2', '성장 잠재': 'q3', '관심 필요': 'q4', '—': ''};
+const sfmt = (v) => fmt(v, S.A ? S.A.sDec : 2);
+
+function renderAll() {
+  const A = S.A; const has = !!A;
+  $('#results').hidden = !has; $('#empty').hidden = has; $('#btnReset').hidden = !S.files.length;
+  if (!has) return;
+  $$('[data-need="s"]').forEach(e => { e.hidden = !A.hasS; });
+  $('#hdrSub').textContent = `기관 ${fmt(A.orgs.length)}곳 · ${mkor(A.months[0])} ~ ${mkor(A.last)} (${A.months.length}개월) · 이용자수${A.hasD ? ' · 일평균이용' : ''}${A.hasS ? ' · 만족도' : ''}`;
+  $('#footer').textContent = `분석 기간 ${A.months[0]} ~ ${A.last} · 파일 ${S.files.map(f => f.name).join(', ')} · 모든 계산은 이 브라우저 안에서 이루어졌습니다.`;
+  if (S.selOrg && !A.orgs.includes(S.selOrg)) S.selOrg = '';
+  const sel = $('#orgSel'); sel.replaceChildren(new Option('전체 기관', ''), ...A.orgs.map(o => new Option(o, o))); sel.value = S.selOrg;
+  renderQuality(); renderFindings(); renderDynamic(); renderTable();
+}
+function renderDynamic() { renderKPI(); renderTrend(); renderSeason(); renderRank(); if (S.A.hasS) { renderCorr(); renderQuad(); } renderGrowth(); renderFlags(); }
+
+function renderQuality() {
+  const A = S.A, q = A.quality;
+  const box = $('#qualityTiles'); box.replaceChildren();
+  const tile = (l, v, s, bad) => { const c = h('div', {class: 'card kpi'}); c.append(h('div', {class: 'label'}, l), h('div', {class: 'val' + (bad ? ' down' : '')}, v), h('div', {class: 'delta muted'}, s)); box.appendChild(c); };
+  tile('사용한 행', fmt(q.rows), `기대 ${fmt(q.expected)}행 (기관 ${A.orgs.length} × ${A.months.length}개월)`);
+  tile('누락 기관-월', `${fmt(q.missing.length)}건`, q.missing.length ? `${new Set(q.missing.map(x => x[0])).size}개 기관` : '빠진 달 없음', q.missing.length > 0);
+  tile('읽지 못한 행', `${fmt(q.bad.length)}건`, q.bad.length ? q.bad[0].why + (q.bad.length > 1 ? ' 외' : '') : '모두 정상', q.bad.length > 0);
+  tile('중복 · 범위 밖', `${q.dup} · ${A.hasS ? q.sOut : '—'}`, A.hasS ? `만족도 ${A.sMin}~${A.scale} 척도로 판단` : '만족도 열 없음', (q.dup + q.sOut) > 0);
+  const t = $('#descTable'); t.replaceChildren(); const hr = h('tr'); ['변수', 'N', '평균', '표준편차', '최소', '중앙값', '최대'].forEach(x => hr.appendChild(h('th', {}, x))); t.appendChild(hr);
+  A.desc.forEach(([k, s, d]) => { if (!s) return; const r = h('tr'); [k, fmt(s.n), fmt(s.mean, d), fmt(s.std, d), fmt(s.min, d), fmt(s.med, d), fmt(s.max, d)].forEach(x => r.appendChild(h('td', {}, x))); t.appendChild(r); });
+  $('#descTitle').textContent = `기초 통계량 (기관-월 ${fmt(q.rows)}행 기준)`;
+  const notes = $('#qualityNotes'); notes.replaceChildren();
+  const uD = A.desc[0][1]; if (uD && uD.mean > uD.med * 1.15) notes.appendChild(insight(['이용자수는 평균(', [fmt(uD.mean, 1)], ')이 중앙값(', [fmt(uD.med, 1)], ')보다 커서 큰 기관 쪽으로 꼬리가 긴 분포입니다. 기관 비교에는 중앙값이나 규모 구간을 쓰는 것이 안전합니다.']));
+  if (q.dup) notes.appendChild(insight(['한 파일 안에서 같은 기관·같은 달이 ', [`${q.dup}건`], ' 중복되어 나중 행의 값을 썼습니다.'], true));
+  if (q.dupAcross) notes.appendChild(insight(['앞서 올린 파일과 겹치는 기관-월 ', [`${fmt(q.dupAcross)}건`], '은 나중에 올린 파일의 값으로 바꿨습니다.']));
+  if (A.hasS && q.sOut) notes.appendChild(insight(['만족도가 척도 범위를 벗어난 행이 ', [`${q.sOut}건`], ' 있습니다. 입력 오류인지 확인하세요.'], true));
+  if (q.zeroU) notes.appendChild(insight(['이용자수가 0인 행이 ', [`${q.zeroU}건`], ' 있습니다. 휴관 등으로 실제 0인지, 미입력인지 구분이 필요합니다.'], true));
+  if (q.bad.length) { const d = h('details'); d.appendChild(h('summary', {}, `읽지 못한 행 ${q.bad.length}건 보기`)); const ul = h('ul', {style: 'font-size:12.5px'}); q.bad.slice(0, 50).forEach(b => ul.appendChild(h('li', {}, `${b.file} ${b.line}번째 줄: ${b.why}`))); d.appendChild(ul); notes.appendChild(d); }
+  $('#missSub').textContent = q.missing.length ? `${fmt(q.expected)}행이 있어야 하지만 ${fmt(q.rows)}행입니다.${q.missing.length > 200 ? ' (앞 200건만 표시)' : ''}` : '모든 기관이 모든 달에 데이터가 있습니다.';
+  const mt = $('#missTable'); mt.replaceChildren(); const mh = h('tr'); ['기관코드', '기준월', '비고'].forEach(x => mh.appendChild(h('th', {class: 'l'}, x))); mt.appendChild(mh);
+  q.missing.slice(0, 200).forEach(([o, m]) => { const r = h('tr'); const first = A.months.find(mm => A.by[o][mm]); [o, m, m < first ? '첫 입력 이전(신규 기관일 수 있음)' : '중간 누락'].forEach(x => r.appendChild(h('td', {class: 'l'}, x))); mt.appendChild(r); });
+}
+
+function seriesFor(org) {
+  const A = S.A;
+  if (!org) return A.monthly.map(r => ({m: r.m, u: r.users, ma: r.ma3, ws: r.wsat, ss: r.ssat, n: r.n}));
+  const arr = A.months.map(m => { const x = A.by[org][m]; return {m, u: x ? x.u : null, ws: x ? x.s : null}; });
+  arr.forEach((r, i) => { const w = arr.slice(Math.max(0, i - 2), i + 1); r.ma = i >= 2 && w.every(z => z.u != null) ? mean(w.map(z => z.u)) : null; });
+  return arr;
+}
+
+function renderKPI() {
+  const A = S.A; const s = seriesFor(S.selOrg); const L = s.length - 1; const last = s[L], prev = L > 0 ? s[L - 1] : null, ly = L >= 12 ? s[L - 12] : null;
+  $('#kpiMonth').textContent = mkor(A.last);
+  const box = $('#kpiTiles'); box.replaceChildren();
+  const tile = (label, val, nodes) => { const c = h('div', {class: 'card kpi'}); c.append(h('div', {class: 'label'}, label), h('div', {class: 'val'}, val)); const d = h('div', {class: 'delta'}); nodes.forEach(n => d.appendChild(n)); c.appendChild(d); box.appendChild(c); };
+  const chg = (cur, base, label, isPt = false) => {
+    if (cur == null || base == null || (!isPt && !base)) return h('div', {class: 'muted'}, label + ': 비교 불가');
+    const v = isPt ? cur - base : cur / base - 1; const txt = isPt ? (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(A.sDec) + '점' : pct(v);
+    const w = h('div'); w.append(h('span', {class: Math.abs(v) < 1e-9 ? 'muted' : v >= 0 ? 'up' : 'down'}, (v >= 0 ? '▲ ' : '▼ ') + txt), document.createTextNode(' ' + label)); return w;
+  };
+  tile(S.selOrg ? `${S.selOrg} 이용자수` : '총 이용자수', last.u == null ? '—' : fmt(last.u) + '명', [chg(last.u, prev && prev.u, '전월 대비'), chg(last.u, ly && ly.u, '전년 동월 대비')]);
+  if (A.hasS) tile(S.selOrg ? '만족도' : '가중 평균 만족도', last.ws == null ? '—' : sfmt(last.ws) + '점', [chg(last.ws, prev && prev.ws, '전월 대비', true), chg(last.ws, ly && ly.ws, '전년 동월 대비', true)]);
+  if (!S.selOrg) {
+    tile('입력 기관 수', fmt(last.n) + '곳', [h('div', {class: 'muted'}, `전체 ${A.orgs.length}곳 중`), A.hasS ? h('div', {class: 'muted'}, '단순 평균 만족도 ' + sfmt(last.ss) + '점') : h('span')]);
+    tile('3개월 이동평균', last.ma == null ? '—' : fmt(last.ma) + '명', [h('div', {class: 'muted'}, '월 변동을 고른 추세값')]);
+  } else {
+    const o = A.orgSum.find(x => x.org === S.selOrg);
+    if (A.hasS) { const t1 = h('div'); t1.append(h('span', {class: 'badge ' + QC[o.quad]}, o.quad), document.createTextNode(` · 규모 ${o.size} · 등급 ${o.grade}`)); tile('분류', o.quad, [t1]); }
+    tile(`${A.growLabel} (최근 ${A.W}개월)`, pct(o.growth), [h('div', {class: 'muted'}, `월 추세 ${o.slope == null ? '—' : (o.slope > 0 ? '+' : '') + fmt(o.slope, 2)}명 · 변동계수 ${fmt(o.cv, 2)}`)]);
+  }
+}
+
+function renderTrend() {
+  const A = S.A; const s = seriesFor(S.selOrg);
+  $('#trendTitle').textContent = S.selOrg ? `${S.selOrg} 월별 이용자수` : '월별 총 이용자수';
+  lineChart($('#chTrend'), s, [{key: 'u', label: '이용자수', color: '--series-1'}, {key: 'ma', label: '3개월 이동평균', color: '--series-2', dash: '5 4'}],
+    {aria: '월별 이용자수와 3개월 이동평균', yfmt: v => fmt(v), tfmt: v => fmt(v) + '명', zero: !!S.selOrg,
+     extra: (i) => { const r = []; if (i > 0 && s[i].u != null && s[i - 1].u) r.push(['전월 대비', pct(s[i].u / s[i - 1].u - 1)]); if (i >= 12 && s[i].u != null && s[i - 12].u) r.push(['전년 동월 대비', pct(s[i].u / s[i - 12].u - 1)]); return r; }});
+  if (A.hasS) {
+    $('#satTitle').textContent = S.selOrg ? `${S.selOrg} 월별 만족도` : '월별 만족도: 가중 평균 vs 단순 평균'; $('#satLegend').hidden = !!S.selOrg;
+    const keys = S.selOrg ? [{key: 'ws', label: '만족도', color: '--series-1'}] : [{key: 'ws', label: '가중 평균', color: '--series-1'}, {key: 'ss', label: '단순 평균', color: '--series-2', dash: '5 4'}];
+    lineChart($('#chSat'), s, keys, {aria: '월별 만족도 추이', yfmt: v => A.scale === 100 ? fmt(v) : v.toFixed(2), tfmt: v => sfmt(v) + '점'});
+  }
+  // 해석
+  const N = $('#trendNotes'); N.replaceChildren(); const M = A.monthly; const last = M[M.length - 1];
+  if (last.yoy != null) {
+    N.appendChild(insight([`${mkor(A.last)} 총 이용자의 변화는 전년 같은 달 대비 `, [pct(last.yoy), last.yoy >= 0 ? 'up' : 'down'], `, 전월 대비 `, [pct(last.mom)], '입니다. 계절 영향을 받는 전월 대비보다 ', ['전년 동월 대비'], '가 실제 변화를 더 잘 보여줍니다.']));
+  } else if (last.mom != null) {
+    N.appendChild(insight([`${mkor(A.last)} 총 이용자의 전월 대비 변화는 `, [pct(last.mom), last.mom >= 0 ? 'up' : 'down'], '입니다. 12개월 이상 쌓이면 계절 영향을 뺀 전년 동월 비교가 가능해집니다.']));
+  }
+  const fl = M.filter(r => r.users != null); if (fl.length >= 4) { const f = linfit(fl.map((r, i) => i), fl.map(r => r.users)); const avg = mean(fl.map(r => r.users)); const rate = f.slope / avg; N.appendChild(insight(['전체 기간 추세선 기준으로 총 이용자는 한 달에 약 ', [`${f.slope >= 0 ? '+' : '−'}${fmt(Math.abs(f.slope), 1)}명`], `(월평균의 ${pct(rate)})씩 ${Math.abs(rate) < 0.003 ? '거의 변하지 않았습니다' : f.slope > 0 ? '늘었습니다' : '줄었습니다'}.`])); }
+  if (A.hasS) {
+    const d = M.filter(r => r.wsat != null && r.ssat != null).map(r => Math.abs(r.wsat - r.ssat)); const md = d.length ? Math.max(...d) : null;
+    if (md != null) { const big = md >= A.scale * 0.02; N.appendChild(insight(['가중 평균과 단순 평균의 차이는 최대 ', [sfmt(md) + '점'], big ? '입니다. 차이가 커서, 이용자가 많은 기관과 적은 기관의 만족도 수준이 다릅니다. 전체 만족도를 보고할 때는 가중 평균을 기준으로 삼으세요.' : '으로 작습니다. 큰 기관과 작은 기관의 만족도 수준이 비슷하다는 뜻입니다.'], big)); }
+    const ws = M.filter(r => r.wsat != null); if (ws.length >= 3) { const lowest = ws.reduce((a, b) => b.wsat < a.wsat ? b : a); const isLast = lowest.m === A.last; N.appendChild(insight(['가중 평균 만족도가 가장 낮았던 달은 ', [mkor(lowest.m)], `(${sfmt(lowest.wsat)}점)입니다.`, isLast ? ' 최근 달이 기간 중 최저라 원인 확인이 필요합니다.' : ''], isLast)); }
+    if (A.seasonOK) {
+      const bySeason = {}; A.monthly.forEach(r => { if (r.wsat != null) (bySeason[+r.m.slice(5)] ||= []).push(r.wsat); });
+      const xs = [], ys = []; for (let c = 1; c <= 12; c++) if (A.season[c] != null && bySeason[c]) { xs.push(A.season[c]); ys.push(mean(bySeason[c])); }
+      const r = pearson(xs, ys); if (r != null && r <= -0.3) N.appendChild(insight(['이용이 많은 달일수록 만족도가 낮은 경향이 있습니다(달별 계절지수와 만족도의 상관 ', [rf(r)], '). 성수기의 혼잡이 만족도를 떨어뜨릴 가능성이 있습니다.'], true));
+    }
+  }
+}
+
+function renderSeason() {
+  const A = S.A; const c = $('#chSeason');
+  if (!A.seasonOK) { emptyMsg(c, `계절지수는 12개월 이상 데이터가 있어야 계산합니다. (현재 ${A.months.length}개월)`); return; }
+  clearSvg(c);
+  const data = []; for (let m = 1; m <= 12; m++) data.push({m, v: A.season[m]});
+  const W = c.clientWidth, H = 220, mg = {t: 18, r: 8, b: 26, l: 42};
+  const vals = data.map(d => d.v).filter(v => v != null); const lim = Math.max(0.1, Math.ceil(Math.max(...vals.map(Math.abs)) * 1.25 * 20) / 20);
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': '월별 계절지수 막대그래프'}); c.prepend(svg);
+  const y = v => mg.t + (H - mg.t - mg.b) * (1 - (v + lim) / (2 * lim)); const bw = (W - mg.l - mg.r) / 12; const g = el('g', {class: 'axis'}, svg);
+  niceTicks(-lim, lim, 4).forEach(t => { el('line', {x1: mg.l, x2: W - mg.r, y1: y(t), y2: y(t), stroke: Math.abs(t) < 1e-9 ? css('--axis') : css('--grid')}, g); el('text', {x: mg.l - 6, y: y(t) + 4, 'text-anchor': 'end'}, g).textContent = (t > 0 ? '+' : '') + Math.round(t * 100) + '%'; });
+  const sorted = vals.slice().sort((a, b) => a - b); const labelSet = new Set(W < 520 ? [sorted[0], sorted[sorted.length - 1]] : [sorted[0], sorted[1], sorted[sorted.length - 1], sorted[sorted.length - 2]]);
+  data.forEach((d, i) => {
+    el('text', {x: mg.l + i * bw + bw / 2, y: H - 8, 'text-anchor': 'middle'}, g).textContent = d.m + '월';
+    if (d.v == null) return;
+    const x0 = mg.l + i * bw + bw * 0.18, w = bw * 0.64, y0 = y(0), y1 = y(d.v), top = Math.min(y0, y1), hg = Math.abs(y1 - y0);
+    el('rect', {x: x0, y: top, width: w, height: Math.max(1, hg), rx: 3, fill: css(d.v >= 0 ? '--div-pos' : '--div-neg')}, svg);
+    if (labelSet.has(d.v) && Math.abs(d.v) >= 0.03) el('text', {x: x0 + w / 2, y: d.v >= 0 ? top - 4 : top + hg + 12, 'text-anchor': 'middle', fill: css('--text-primary'), 'font-size': 11}, svg).textContent = pct(d.v, 0);
+    const hit = el('rect', {x: mg.l + i * bw, y: mg.t, width: bw, height: H - mg.t - mg.b, fill: 'transparent'}, svg);
+    hit.addEventListener('mousemove', (ev) => { const r = svg.getBoundingClientRect(); showTip(c, tipLines(d.m + '월', [['평소 대비', pct(d.v)], ['보정용 계절계수', A.sf[d.m] == null ? '—' : fmt(A.sf[d.m], 3)]]), ev.clientX - r.left, ev.clientY - r.top); });
+    hit.addEventListener('mouseleave', () => hideTip(c));
+  });
+}
+
+function renderRank() {
+  const A = S.A; const rows = A.orgSum.filter(o => o.u3 != null).sort((a, b) => b.u3 - a.u3).map((o, i) => ({...o, v: o.u3, rank: i + 1}));
+  const cap = 30; const shown = rows.length > cap ? rows.slice(0, cap) : rows;
+  $('#rankLead').textContent = `최근 ${A.W}개월(${A.recentLabel}) 평균 이용자수 기준 순위입니다. 진한 막대가 상위 20%(${A.pareto.k}곳)입니다.`;
+  $('#rankTitle').textContent = rows.length > cap ? `기관별 최근 평균 이용자수 (상위 ${cap}곳 / 전체 ${rows.length}곳)` : '기관별 최근 평균 이용자수';
+  hbar($('#chRank'), shown, {aria: '기관별 최근 평균 이용자수 순위', color: r => r.rank <= A.pareto.k ? '--series-1' : '--series-1-soft', vfmt: v => fmt(v, 1),
+    tip: r => [['순위', r.rank + '위'], [`최근 ${A.W}개월 평균`, fmt(r.u3, 1) + '명'], ...(A.hasS ? [['만족도', sfmt(r.s3) + '점']] : []), ['규모', r.size]]});
+  const P = $('#paretoStats'); P.replaceChildren();
+  const stat = (v, t) => { const d = h('div', {class: 's'}); d.append(h('div', {class: 'v'}, v), h('div', {class: 't'}, t)); P.appendChild(d); };
+  stat(pct(A.pareto.share).replace('+', ''), `상위 20% 기관(${A.pareto.k}곳)이 차지하는 이용자 비중`);
+  if (A.pareto.top) stat(fmt(A.pareto.top.u3, 1) + '명', `1위 ${A.pareto.top.org}의 월평균 이용자 (중앙값 ${fmt(A.medU, 1)}명의 ${fmt(A.pareto.top.u3 / A.medU, 1)}배)`);
+  const N = $('#rankNotes'); N.replaceChildren();
+  const sh = A.pareto.share; if (sh != null) N.appendChild(insight([`상위 ${A.pareto.k}개 기관이 이용의 `, [pct(sh).replace('+', '')], `를 차지합니다. `, sh >= 0.4 ? '이용이 소수 기관에 몰려 있어, 이 기관들의 변화가 전체 지표를 크게 움직입니다. 전체 추이를 해석할 때 상위 기관의 사정을 함께 봐야 합니다.' : sh <= 0.3 ? '이용이 여러 기관에 고르게 퍼져 있습니다.' : '집중도는 중간 수준입니다.']));
+  if (A.hasD && A.corrD != null) N.appendChild(insight(['일평균이용과 이용자수의 상관은 ', [rf(A.corrD)], A.corrD >= 0.9 ? '로 매우 높아 사실상 같은 정보입니다. 하나를 대표 지표로 쓰고, 다른 하나는 1인당 이용 강도(일평균이용 ÷ 이용자수) 같은 비율로 바꿔 보는 것이 좋습니다.' : '입니다. 두 지표가 서로 다른 정보를 담고 있어 함께 볼 가치가 있습니다.']));
+}
+
+function renderCorr() {
+  const A = S.A, C = A.corr; const P = $('#corrStats'); P.replaceChildren();
+  const stat = (v, t, cls) => { const d = h('div', {class: 's'}); d.append(h('div', {class: 'v ' + (cls || '')}, v == null ? '—' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(2)), h('div', {class: 't'}, t)); P.appendChild(d); };
+  stat(C.between, `기관 간 상관 (기관별 최근 ${A.W}개월 평균끼리)`); stat(C.pooled, `전체 상관 (기관-월 ${fmt(A.quality.rows)}행)`); stat(C.within, '기관 내 상관 (각 기관의 평소 대비 편차끼리)', C.within != null && C.within <= -0.1 ? 'down' : '');
+  if (A.hasD) stat(A.corrD, '이용자수 ↔ 일평균이용');
+  const N = $('#corrNotes'); N.replaceChildren();
+  N.appendChild(insight(['기관 간 비교: 상관 ', [rf(C.between)], ` (${corrWord(C.between)}). `, C.between != null && C.between <= -0.3 ? '큰 기관일수록 만족도가 낮은 편입니다.' : C.between != null && C.between >= 0.3 ? '큰 기관일수록 만족도가 높은 편입니다.' : '기관 규모와 만족도 사이에 뚜렷한 관계가 없습니다.']));
+  N.appendChild(insight(['같은 기관 안에서: 상관 ', [rf(C.within)], ` (${corrWord(C.within)}). `, C.within != null && C.within <= -0.1 ? '평소보다 이용자가 많은 달에 만족도가 떨어집니다. 기관 규모보다 수용 여력 대비 혼잡도가 만족도에 영향을 주는 것으로 해석할 수 있습니다.' : C.within != null && C.within >= 0.1 ? '이용이 많은 달에 만족도도 높습니다. 만족도가 이용을 끌어올리거나, 성수기 프로그램이 만족스러울 가능성이 있습니다.' : '같은 기관에서 이용이 늘거나 줄어도 만족도는 크게 변하지 않습니다.'], C.within != null && C.within <= -0.1));
+  N.appendChild(insight(['상관은 인과가 아닙니다. 원인을 확인하려면 정원·운영시간·인력 같은 추가 변수가 필요합니다.'], true));
+}
+
+function renderQuad() {
+  const A = S.A; const c = $('#chQuad'); const pts = A.orgSum.filter(o => o.u3 != null && o.s3 != null && o.u3 > 0);
+  $('#quadLead').textContent = `가로: 최근 ${A.W}개월 평균 이용자수(로그 눈금), 세로: 같은 기간 가중 평균 만족도. 점선은 각 중앙값(${fmt(A.medU, 1)}명, ${sfmt(A.medS)}점)입니다.`;
+  if (pts.length < 2) { emptyMsg(c, '분류할 기관이 부족합니다'); return; }
+  clearSvg(c);
+  const W = c.clientWidth, H = 380, m = {t: 14, r: 14, b: 34, l: 44};
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': '기관별 이용자수와 만족도 4분면 산점도'}); c.prepend(svg);
+  const uMin = Math.min(...pts.map(o => o.u3)), uMax = Math.max(...pts.map(o => o.u3)); const lx0 = Math.log(uMin) - 0.25, lx1 = Math.log(uMax) + 0.25;
+  const sMinV = Math.min(...pts.map(o => o.s3)), sMaxV = Math.max(...pts.map(o => o.s3)); const sp = (sMaxV - sMinV) || 0.5; const s0 = sMinV - sp * 0.1, s1 = sMaxV + sp * 0.12;
+  const x = v => m.l + (W - m.l - m.r) * (Math.log(v) - lx0) / (lx1 - lx0); const y = v => m.t + (H - m.t - m.b) * (1 - (v - s0) / (s1 - s0));
+  const g = el('g', {class: 'axis'}, svg);
+  niceTicks(s0, s1, 5).forEach(t => { el('line', {x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: css('--grid')}, g); el('text', {x: m.l - 6, y: y(t) + 4, 'text-anchor': 'end'}, g).textContent = A.scale === 100 ? fmt(t) : t.toFixed(1); });
+  const xt = []; [1, 2, 5].forEach(b => { for (let p = 0; p <= 6; p++) { const v = b * 10 ** p; if (Math.log(v) >= lx0 && Math.log(v) <= lx1) xt.push(v); } }); xt.sort((a, b) => a - b);
+  let lastX = -1e9; xt.forEach(t => { const xx = x(t); el('line', {x1: xx, x2: xx, y1: m.t, y2: H - m.b, stroke: css('--grid')}, g); if (xx - lastX > 36) { el('text', {x: xx, y: H - 16, 'text-anchor': 'middle'}, g).textContent = fmt(t) + '명'; lastX = xx; } });
+  el('text', {x: W - m.r, y: H - 2, 'text-anchor': 'end'}, g).textContent = '최근 평균 이용자수 →';
+  el('line', {x1: x(A.medU), x2: x(A.medU), y1: m.t, y2: H - m.b, stroke: css('--axis'), 'stroke-dasharray': '4 4'}, svg);
+  el('line', {x1: m.l, x2: W - m.r, y1: y(A.medS), y2: y(A.medS), stroke: css('--axis'), 'stroke-dasharray': '4 4'}, svg);
+  [['성장 잠재', m.l + 6, m.t + 12, 'start'], ['핵심 우수', W - m.r - 6, m.t + 12, 'end'], ['관심 필요', m.l + 6, H - m.b - 6, 'start'], ['개선 시급', W - m.r - 6, H - m.b - 6, 'end']].forEach(([t, xx, yy, a]) => { el('text', {x: xx, y: yy, 'text-anchor': a, fill: css('--text-secondary'), 'font-size': 12, 'font-weight': 600}, svg).textContent = t; });
+  const placed = []; const labelHot = pts.filter(o => o.quad === '개선 시급').length <= 15;
+  [...pts].sort((a, b) => b.s3 - a.s3).forEach(o => {
+    const isSel = o.org === S.selOrg, hot = o.quad === '개선 시급';
+    el('circle', {cx: x(o.u3), cy: y(o.s3), r: isSel ? 8 : 6, fill: css(hot ? '--series-2' : '--series-1'), stroke: isSel ? css('--text-primary') : css('--surface-1'), 'stroke-width': 2}, svg);
+    if ((hot && labelHot) || isSel) { let ly = y(o.s3) + 4; const lx = x(o.u3) + 9; for (let k = 0; k < 4 && placed.some(p => Math.abs(p.x - lx) < 46 && Math.abs(p.y - ly) < 11); k++) ly += 12; placed.push({x: lx, y: ly}); el('text', {x: lx, y: ly, fill: css('--text-primary'), 'font-size': 10.5}, svg).textContent = o.org; }
+    const hit = el('circle', {cx: x(o.u3), cy: y(o.s3), r: 12, fill: 'transparent', style: 'cursor:pointer'}, svg);
+    hit.addEventListener('mousemove', (ev) => { const b = svg.getBoundingClientRect(); showTip(c, tipLines(o.org + ' · ' + o.quad, [[`최근 ${A.W}개월 평균`, fmt(o.u3, 1) + '명'], ['만족도', sfmt(o.s3) + '점'], [A.growLabel, pct(o.growth)]]), ev.clientX - b.left, ev.clientY - b.top); });
+    hit.addEventListener('mouseleave', () => hideTip(c)); hit.addEventListener('click', () => setOrg(o.org === S.selOrg ? '' : o.org));
+  });
+  const QL = $('#quadList'); QL.replaceChildren();
+  [['개선 시급', 'q2'], ['핵심 우수', 'q1'], ['성장 잠재', 'q3'], ['관심 필요', 'q4']].forEach(([q, cl]) => { const list = pts.filter(o => o.quad === q).sort((a, b) => b.u3 - a.u3).map(o => o.org); const p = h('p', {style: 'margin:6px 0;font-size:13.5px'}); p.append(h('span', {class: 'badge ' + cl}, `${q} ${list.length}곳`), document.createTextNode(' ' + (list.length > 25 ? list.slice(0, 25).join(', ') + ' 외' : list.join(', ')))); QL.appendChild(p); });
+  const N = $('#quadNotes'); N.replaceChildren();
+  const hotL = pts.filter(o => o.quad === '개선 시급'); const growHot = hotL.filter(o => o.growth != null && o.growth >= 0.2).sort((a, b) => b.growth - a.growth);
+  N.appendChild(insight([['개선 시급 ' + hotL.length + '곳'], '은 이용자가 많아 영향이 크고 만족도는 낮아 먼저 원인을 살펴야 할 기관입니다.', ...(growHot.length ? [' 이 중 ', [growHot.slice(0, 4).map(o => `${o.org}(${pct(o.growth, 0)})`).join(', ')], `는 ${A.baseLabel}보다 이용이 20% 이상 늘어, 수요 증가를 수용 여력이 따라가지 못했을 가능성이 있습니다.`] : [])], true));
+  const pot = pts.filter(o => o.quad === '성장 잠재'); if (pot.length) N.appendChild(insight([['성장 잠재 ' + pot.length + '곳'], '은 만족도가 높지만 이용이 적습니다. 홍보나 접근성 개선으로 이용을 늘릴 여지가 있습니다.']));
+}
+
+function renderGrowth() {
+  const A = S.A; const c = $('#chGrowth'); const N = $('#growthNotes'); N.replaceChildren();
+  if (!A.base) { $('#growthLead').textContent = ''; emptyMsg(c, `성장률을 계산하려면 최소 ${2 * A.W}개월 데이터가 필요합니다.`); return; }
+  $('#growthLead').textContent = `최근 ${A.W}개월(${A.recentLabel}) 평균을 ${A.baseLabel}(${A.baseRange}) 평균과 비교했습니다.` + (A.baseLabel === '전년 같은 기간' ? ' 같은 달끼리 비교하므로 계절성의 영향이 없습니다.' : ' 12개월 이상 쌓이면 계절 영향을 뺀 전년 비교로 자동 전환됩니다.');
+  let rows = A.orgSum.filter(o => o.growth != null).sort((a, b) => b.growth - a.growth).map(o => ({...o, v: o.growth}));
+  const all = rows; if (rows.length > 30) rows = [...rows.slice(0, 15), {gap: true, org: '', v: 0}, ...rows.slice(-15)];
+  hbar(c, rows, {aria: '기관별 성장률', color: r => r.v >= 0 ? '--div-pos' : '--div-neg', vfmt: v => pct(v, 0), empty: '비교 가능한 기관이 없습니다',
+    tip: r => [[A.growLabel, pct(r.growth)], [`최근 ${A.W}개월 평균`, fmt(r.u3, 1) + '명'], ...(A.hasS ? [['만족도', sfmt(r.s3) + '점'], ['분류', r.quad]] : [])]});
+  if (!all.length) return;
+  const up = all.filter(o => o.v > 0.005).length, dn = all.filter(o => o.v < -0.005).length;
+  const worst = all.filter(o => o.v < 0).slice(-3).reverse();
+  const risky = all.filter(o => o.v < -0.05 && o.size === '대' && (o.grade === '미흡' || o.quad === '개선 시급'));
+  N.appendChild(insight([`비교 가능한 ${all.length}곳 중 `, [`${up}곳 증가`, 'up'], ', ', [`${dn}곳 감소`, 'down'], `, ${all.length - up - dn}곳은 거의 변화가 없습니다(±0.5% 이내).`, ...(worst.length ? [' 감소 폭이 큰 기관은 ', [worst.map(o => `${o.org}(${pct(o.v, 0)})`).join(', ')], '입니다.'] : [])]));
+  if (all.length < A.orgs.length) N.appendChild(insight([`${A.orgs.length - all.length}곳은 비교 기간 중 빠진 달이 있어 성장률을 계산하지 않았습니다.`], true));
+  if (risky.length) N.appendChild(insight([[risky.map(o => o.org).join(', ')], '은 대형 기관이면서 만족도가 낮고 이용이 줄고 있어 이탈 가능성을 점검해야 합니다.'], true));
+}
+
+function renderFlags() {
+  const A = S.A; const F = flagsFor(A, S.thr); const thrTxt = `±${Math.round(S.thr * 100)}%`;
+  const P = $('#flagStats'); P.replaceChildren(); const stat = (v, t) => { const d = h('div', {class: 's'}); d.append(h('div', {class: 'v'}, v), h('div', {class: 't'}, t)); P.appendChild(d); };
+  const byCal = {}; F.mom.forEach(r => { byCal[r.cal] = (byCal[r.cal] || 0) + 1; }); const topCal = Object.entries(byCal).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const topN = topCal.reduce((a, x) => a + x[1], 0);
+  stat(fmt(F.mom.length) + '건', `전월 대비 ${thrTxt} 이상`);
+  if (topCal.length && F.mom.length) stat(fmt(topN) + '건', `그중 ${topCal.map(x => x[0] + '월').join('·')}에 발생`);
+  stat(F.adj ? fmt(F.adj.length) + '건' : '—', F.adj ? `계절·추세 보정 후 ${thrTxt} 이상` : '보정 기준(12개월 이상 필요)');
+  const N = $('#flagNotes'); N.replaceChildren();
+  if (F.mom.length && topN / F.mom.length >= 0.5 && A.seasonOK) N.appendChild(insight([`전월 대비 기준 급변의 `, [pct(topN / F.mom.length, 0).replace('+', '')], `가 ${topCal.map(x => x[0] + '월').join('·')}에 몰려 있습니다. 계절에 따른 자연스러운 오르내림을 급변으로 잡고 있을 가능성이 큽니다.`], true));
+  if (F.adj) N.appendChild(insight(['각 기관의 추세와 달별 계절계수로 ', ['그 달에 기대되는 이용자수'], `를 먼저 계산하고, 실제값이 기대값에서 ${thrTxt} 이상 벗어날 때만 표시하면 `, [`${F.adj.length}건`], '이 남습니다. 이 건들은 휴관, 행사, 입력 오류 같은 개별 원인을 확인해 볼 대상입니다.']));
+  else N.appendChild(insight(['12개월 이상 쌓이면 계절 영향을 뺀 보정 기준이 자동으로 계산됩니다. 그 전까지는 전월 대비 기준을 참고하되, 방학·명절 같은 시기 요인을 함께 보세요.']));
+  // 수준 변화: 계절 보정값 기준으로 직전 3개월(이상치 제외) 대비 이후 3개월이 계속 다른 경우
+  const shifts = [];
+  if (A.seasonOK) A.orgs.forEach(o => {
+    const L = A.long.filter(r => r.org === o).map(r => ({...r, adj: A.sf[r.cal] ? r.u / A.sf[r.cal] : null}));
+    for (let i = 3; i + 2 < L.length; i++) {
+      if (L[i].mi - L[i - 3].mi !== 3 || L[i + 2].mi - L[i].mi !== 2) continue;
+      const pre = L.slice(i - 3, i).filter(z => z.adj != null && !(z.resid != null && Math.abs(z.resid) >= S.thr)).map(z => z.adj);
+      const post = L.slice(i, i + 3).map(z => z.adj);
+      if (pre.length < 2 || post.some(v => v == null)) continue;
+      const pm = mean(pre); const ch = mean(post) / pm - 1;
+      if (Math.abs(ch) >= S.thr && post.every(v => Math.sign(v / pm - 1) === Math.sign(ch) && Math.abs(v / pm - 1) >= S.thr * 0.6)) { shifts.push({o, m: L[i].month, ch}); break; }
+    }
+  });
+  if (shifts.length) N.appendChild(insight(['일시적 이상치가 아니라 ', ['수준 자체가 바뀐'], ' 것으로 보이는 기관(계절 보정 후 3개월 이상 유지): ', [shifts.slice(0, 5).map(s => `${s.o}(${s.m}부터 ${pct(s.ch, 0)})`).join(', ')], '. 신규 프로그램, 시설 변경 같은 원인이 있었는지 확인할 만합니다.']));
+  const t = $('#adjTable'); t.replaceChildren();
+  const rows = F.adj || F.mom.map(r => ({...r, expected: null, resid: null}));
+  const hr = h('tr'); ['기관코드', '기준월', F.adj ? '기대값' : '전월', '실제', F.adj ? '편차' : '', '전월 대비'].forEach(x => hr.appendChild(h('th', {}, x))); t.appendChild(hr);
+  if (!rows.length) { const tr = h('tr'); tr.appendChild(h('td', {colspan: 6, class: 'l muted'}, '해당하는 건이 없습니다')); t.appendChild(tr); }
+  rows.sort((a, b) => Math.abs(b.resid ?? b.mom) - Math.abs(a.resid ?? a.mom)).slice(0, 100).forEach(r => {
+    const tr = h('tr', {class: 'clickable'}); const prevU = r.mom != null ? r.u / (1 + r.mom) : null;
+    [r.org, r.month, F.adj ? fmt(r.expected, 1) : fmt(prevU), fmt(r.u), F.adj ? pct(r.resid, 0) : '', pct(r.mom, 0)].forEach((x, i) => { const td = h('td', {}, x); if (i === 4 && r.resid != null) td.className = r.resid < 0 ? 'down' : 'up'; tr.appendChild(td); });
+    tr.addEventListener('click', () => setOrg(r.org)); t.appendChild(tr);
+  });
+}
+
+function renderFindings() {
+  const A = S.A; const U = $('#findings'); U.replaceChildren(); const M = A.monthly;
+  // 1. 규모 변화
+  if (A.base) {
+    const sumOf = (ms) => ms.reduce((a, m) => a + (M.find(r => r.m === m)?.users || 0), 0); const a = sumOf(A.recent), b = sumOf(A.base); const g = b ? a / b - 1 : null;
+    if (g != null) U.appendChild(li([[g >= 0.02 ? '이용이 늘고 있습니다. ' : g <= -0.02 ? '이용이 줄고 있습니다. ' : '이용 규모는 비슷합니다. '], `최근 ${A.W}개월(${A.recentLabel}) 총 이용자는 ${fmt(a)}명으로 ${A.baseLabel}(${fmt(b)}명)보다 `, [pct(Math.abs(g)).replace('+', ''), g >= 0 ? 'up' : 'down'], g >= 0 ? ' 늘었습니다.' : ' 줄었습니다.']));
+  } else U.appendChild(li([['비교 기간이 부족합니다. '], `데이터가 ${A.months.length}개월이라 증감 비교는 ${2 * A.W}개월 이상 쌓인 뒤에 표시됩니다.`]));
+  // 2. 만족도
+  if (A.hasS) {
+    const last = M[M.length - 1], cmp = M.length >= 13 ? M[M.length - 13] : M.length >= 2 ? M[M.length - 2] : null; const lbl = M.length >= 13 ? '전년 같은 달' : '전월';
+    const ws = M.filter(r => r.wsat != null); const minM = ws.reduce((x, y) => y.wsat < x.wsat ? y : x, ws[0]); const isMin = minM && minM.m === last.m;
+    if (last.wsat != null && cmp && cmp.wsat != null) { const d = last.wsat - cmp.wsat; const thr = A.scale * 0.01; U.appendChild(li([[Math.abs(d) < thr ? '만족도는 비슷한 수준입니다. ' : d > 0 ? '만족도가 올랐습니다. ' : '만족도가 내려갔습니다. '], `${mkor(last.m)} 가중 평균 만족도는 ${sfmt(last.wsat)}점으로 ${lbl}(${sfmt(cmp.wsat)}점)보다 `, [Math.abs(d).toFixed(A.sDec) + '점', d >= 0 ? 'up' : 'down'], (d >= 0 ? ' 높' : ' 낮') + (isMin && ws.length >= 6 ? `고, ${ws.length}개월 중 가장 낮습니다.` : '습니다.')])); }
+  }
+  // 3. 계절성
+  if (A.seasonOK) {
+    const e = Object.entries(A.season).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]); const amp = e.length ? e[e.length - 1][1] - e[0][1] : 0;
+    if (amp >= 0.15) { const lows = e.slice(0, 2).filter(x => x[1] < -0.03), highs = e.slice(-2).reverse().filter(x => x[1] > 0.03); U.appendChild(li([['뚜렷한 계절성이 있습니다. '], ...(lows.length ? [lows.map(x => `${x[0]}월(${pct(x[1], 0)})`).join('·') + '에 이용이 줄고'] : []), ...(highs.length ? [(lows.length ? ', ' : '') + highs.map(x => `${x[0]}월(${pct(x[1], 0)})`).join('·') + '에 늘어납니다.'] : []), ' 전월 대비 수치만 보면 이 변동을 급증·급감으로 잘못 읽게 됩니다.'])); }
+    else U.appendChild(li([['계절성은 크지 않습니다. '], `달별 평소 대비 편차의 폭이 ${pct(amp, 0).replace('+', '')}포인트로 작아, 전월 대비 비교도 비교적 믿을 만합니다.`]));
+  }
+  // 4. 관계
+  if (A.hasS && A.corr) { const C = A.corr; if (C.within != null && C.within <= -0.1 && (C.between == null || Math.abs(C.between) < 0.3)) U.appendChild(li([['붐비는 달에 만족도가 떨어집니다. '], `기관 사이에서는 이용자수와 만족도의 상관(r=${rf(C.between)})이 약하지만, 같은 기관 안에서는 평소보다 이용이 많은 달에 만족도가 낮아집니다(r=${rf(C.within)}).`])); else U.appendChild(li([['이용자수와 만족도: '], `기관 간 상관 ${rf(C.between)}(${corrWord(C.between)}), 기관 내 상관 ${rf(C.within)}(${corrWord(C.within)}).`])); }
+  // 5. 4분면
+  if (A.hasS) { const hot = A.orgSum.filter(o => o.quad === '개선 시급'); const g = hot.filter(o => o.growth != null && o.growth >= 0.2).sort((a, b) => b.growth - a.growth); if (hot.length) U.appendChild(li([[`관리 우선 대상은 ${hot.length}곳입니다. `], '이용자가 많은데 만족도가 낮은 ‘개선 시급’ 기관입니다.', ...(g.length ? [` 이 중 ${g.slice(0, 3).map(o => o.org).join('·')}는 이용이 ${pct(g[g.length > 3 ? 2 : g.length - 1].growth, 0)}~${pct(g[0].growth, 0)} 늘어 수용 여력 점검이 필요해 보입니다.`] : [])])); }
+  // 6. 집중도
+  if (A.pareto.share != null) U.appendChild(li([['집중도: '], `상위 20%(${A.pareto.k}곳)가 이용의 ${pct(A.pareto.share, 1).replace('+', '')}를 차지합니다.`]));
+  // 7. 품질
+  const q = A.quality; if (q.missing.length || q.bad.length || q.dup || q.sOut) U.appendChild(li([['데이터 점검 필요: '], [q.missing.length && `누락 ${q.missing.length}건`, q.bad.length && `읽지 못한 행 ${q.bad.length}건`, q.dup && `중복 ${q.dup}건`, q.sOut && `범위 밖 만족도 ${q.sOut}건`].filter(Boolean).join(', ') + '이 있습니다. 1번 항목을 먼저 확인하세요.']));
+}
+
+const COLS = () => {
+  const A = S.A; const c = [
+    {k: 'org', t: '기관코드', f: v => v, l: true}, {k: 'u3', t: `최근${A.W}M 이용자`, f: v => fmt(v, 1)}];
+  if (A.hasS) c.push({k: 's3', t: '만족도', f: v => sfmt(v)});
+  c.push({k: 'growth', t: A.base ? (A.baseLabel === '전년 같은 기간' ? '전년비' : '직전비') : '증감', f: v => pct(v), cls: v => v == null ? '' : v >= 0 ? 'up' : 'down'},
+    {k: 'slope', t: '월 추세', f: v => v == null ? '—' : (v > 0 ? '+' : '') + fmt(v, 2)}, {k: 'cv', t: '변동계수', f: v => fmt(v, 2)});
+  if (A.hasD) c.push({k: 'intensity', t: '강도', f: v => fmt(v, 2)});
+  c.push({k: 'flags', t: '급변', f: v => v}, {k: 'n', t: '입력 월', f: v => v}, {k: 'size', t: '규모', f: v => v});
+  if (A.hasS) c.push({k: 'grade', t: '등급', f: v => v}, {k: 'quad', t: '4분면', f: v => v, badge: true, l: true});
+  return c;
+};
+function renderTable() {
+  const A = S.A; const F = flagsFor(A, S.thr); const fc = {}; F.mom.forEach(r => { fc[r.org] = (fc[r.org] || 0) + 1; }); A.orgSum.forEach(o => { o.flags = fc[o.org] || 0; });
+  const cols = COLS(); if (!cols.some(c => c.k === S.sortK)) S.sortK = 'u3';
+  const t = $('#orgTable'); t.replaceChildren(); const hr = h('tr');
+  cols.forEach(c => { const th = h('th', {class: 'sortable' + (c.l ? ' l' : '') + (c.k === S.sortK ? ' sorted' + (S.sortAsc ? ' asc' : '') : '')}, c.t); th.addEventListener('click', () => { if (S.sortK === c.k) S.sortAsc = !S.sortAsc; else { S.sortK = c.k; S.sortAsc = c.k === 'org'; } renderTable(); }); hr.appendChild(th); });
+  t.appendChild(hr);
+  const rows = [...A.orgSum].sort((a, b) => { const x = a[S.sortK], y = b[S.sortK]; if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; const r = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'ko', {numeric: true}); return S.sortAsc ? r : -r; });
+  rows.forEach(o => { const tr = h('tr', {class: 'clickable' + (o.org === S.selOrg ? ' sel' : '')}); cols.forEach(c => { const td = h('td', {class: c.l ? 'l' : ''}); if (c.badge) td.appendChild(h('span', {class: 'badge ' + QC[o[c.k]]}, o[c.k])); else { td.textContent = c.f(o[c.k]); if (c.cls) { const k = c.cls(o[c.k]); if (k) td.classList.add(k); } } tr.appendChild(td); }); tr.addEventListener('click', () => setOrg(o.org === S.selOrg ? '' : o.org)); t.appendChild(tr); });
+  $('#defs').textContent = `최근${A.W}M 이용자: ${A.recentLabel} 월평균 이용자수 · 만족도: 같은 기간 이용자 가중 평균 · ${A.growLabel}: ${A.baseLabel ? A.baseLabel + ' 평균 대비 증감률(비교 기간에 빠진 달이 있으면 계산 안 함)' : '비교 기간 부족'} · 월 추세: 전체 기간 직선 추세의 기울기(월마다 늘거나 줄어드는 이용자 수) · 변동계수: 표준편차 ÷ 평균 · 강도: 일평균이용 ÷ 이용자수 평균 · 급변: 전월 대비 ±${Math.round(S.thr * 100)}% 이상인 달의 수 · 입력 월: 데이터가 있는 달의 수 · 규모: 최근 평균 이용자 3분위 · 등급: 만족도 ${A.gradeHi} 이상 우수, ${A.gradeLo}~${A.gradeHi} 보통, ${A.gradeLo} 미만 미흡(척도 ${A.sMin}~${A.scale}의 80%·70%) · 4분면: 이용자수·만족도 중앙값 기준`;
+}
+
+/* ================= 내보내기 ================= */
+function download(name, rows) {
+  const esc = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = '﻿' + rows.map(r => r.map(esc).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+const r4 = (v) => v == null || !isFinite(v) ? '' : Math.round(v * 10000) / 10000;
+
+/* ================= 이벤트 ================= */
+function setOrg(o) { S.selOrg = o; $('#orgSel').value = o; $('#clearOrg').hidden = !o; renderDynamic(); renderTable(); if (o) document.getElementById('s-kpi').scrollIntoView({behavior: 'smooth', block: 'start'}); }
+function setStatus(t) { $('#loadStatus').textContent = t; }
+function renderMap() {
+  const box = $('#mapBox'); box.hidden = !S.files.length; const g = $('#mapGrid'); g.replaceChildren();
+  S.files.forEach((f, fi) => {
+    const wrap = h('div', {class: 'mapfile'}); wrap.appendChild(h('div', {class: 'mapname'}, f.name));
+    FIELDS.forEach(fd => { const lab = h('label', {}, fd.t + (fd.req ? ' *' : '')); const sel = h('select'); sel.appendChild(new Option('(없음)', '-1')); f.header.forEach((c, i) => sel.appendChild(new Option(c || `(열 ${i + 1})`, String(i)))); sel.value = String(f.map[fd.k]); sel.dataset.fi = fi; sel.dataset.k = fd.k; lab.appendChild(sel); wrap.appendChild(lab); });
+    g.appendChild(wrap);
+  });
+}
+function renderLog() {
+  const L = $('#fileLog'); L.replaceChildren();
+  S.files.forEach(f => { const miss = FIELDS.filter(fd => fd.req && f.map[fd.k] < 0).map(fd => fd.t); const d = h('div', {class: 'logrow' + (miss.length ? ' bad' : '')}); d.append(h('b', {}, f.name), document.createTextNode(` · ${fmt(f.rows.length)}행 · ${f.status || ''}` + (miss.length ? ` · 찾지 못한 열: ${miss.join(', ')} (아래 '열 매핑 확인'에서 지정)` : ''))); L.appendChild(d); });
+}
+function runAll() {
+  rebuild(); S.A = analyze(); renderLog(); renderMap(); renderAll();
+  if (S.A) setStatus(`${S.files.length}개 파일 · ${fmt(S.A.quality.rows)}행 분석 완료`);
+  else if (S.files.length) { setStatus('분석할 수 있는 행이 없습니다. 열 매핑을 확인하세요.'); $('#mapBox').open = true; }
+}
+async function handleFiles(list) {
+  const files = [...list]; if (!files.length) return; setStatus('읽는 중…');
+  for (const f of files) { try { const buf = await f.arrayBuffer(); const r = ingest(f.name, decode(buf)); if (r.error) setStatus(`${f.name}: ${r.error}`); } catch (e) { setStatus(`${f.name}을 읽지 못했습니다`); } }
+  runAll();
+}
+$('#fileIn').addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => handleFiles(e.dataTransfer.files));
+$('#btnSample').addEventListener('click', () => { S.files = []; ingest('샘플데이터.csv', SAMPLE_CSV); S.selOrg = ''; runAll(); });
+$('#btnReset').addEventListener('click', () => { S.files = []; S.selOrg = ''; S.A = null; $('#fileLog').replaceChildren(); $('#mapBox').hidden = true; setStatus(''); renderAll(); });
+$('#btnTemplate').addEventListener('click', () => download('입력양식.csv', [['기관코드', '기준월', '이용자수', '일평균이용', '만족도'], ['A0001', '2025-01', '42', '29.8', '3.6']]));
+$('#btnApplyMap').addEventListener('click', () => { $$('#mapGrid select').forEach(s => { S.files[+s.dataset.fi].map[s.dataset.k] = +s.value; }); runAll(); });
+$('#orgSel').addEventListener('change', (e) => setOrg(e.target.value));
+$('#clearOrg').addEventListener('click', () => setOrg(''));
+$('#thrSel').addEventListener('change', (e) => { S.thr = +e.target.value; renderFlags(); renderTable(); });
+$('#btnExpOrg').addEventListener('click', () => { const A = S.A; const cols = COLS(); const keys = cols.map(c => c.k); download(`기관별요약_${A.last}.csv`, [cols.map(c => c.t), ...A.orgSum.map(o => keys.map(k => typeof o[k] === 'number' ? r4(o[k]) : o[k]))]); });
+$('#btnExpMonth').addEventListener('click', () => { const A = S.A; download(`월별집계_${A.last}.csv`, [['기준월', '입력기관수', '총이용자수', '3개월이동평균', '전월대비', '전년동월대비', ...(A.hasD ? ['일평균이용합계'] : []), ...(A.hasS ? ['가중평균만족도', '단순평균만족도'] : [])], ...A.monthly.map(r => [r.m, r.n, r.users, r4(r.ma3), r4(r.mom), r4(r.yoy), ...(A.hasD ? [r4(r.daily)] : []), ...(A.hasS ? [r4(r.wsat), r4(r.ssat)] : [])])]); });
+$('#btnExpLong').addEventListener('click', () => { const A = S.A; download(`파생변수_원자료_${A.last}.csv`, [['기관코드', '기준월', '연도', '월', '이용자수', '일평균이용', '만족도', '전월대비', '전년동월대비', '이용강도', '평소대비편차', '계절보정기대값', '계절보정편차', '급변(전월)', '급변(보정)'], ...A.long.map(r => [r.org, r.month, r.month.slice(0, 4), r.cal, r.u, r.d ?? '', r.s ?? '', r4(r.mom), r4(r.yoy), r4(r.intensity), r4(r.uDev), r4(r.expected), r4(r.resid), r.mom != null && Math.abs(r.mom) >= S.thr ? 1 : 0, r.resid != null && Math.abs(r.resid) >= S.thr ? 1 : 0])]); });
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.A) renderDynamic(); }, 150); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.A) renderDynamic(); });
+renderAll();
+
+</script>
+</body>
+</html>
